@@ -1,12 +1,14 @@
 import { Activity } from 'lucide-react'
 import { StrictMode, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { OrderPanel } from './OrderPanel'
 import './index.css'
 
 type Account = {
   name: string
   brlBalance: number
   usdAvailable: number
+  usdReserved: number
 }
 
 type Exchange = { amountBrl: number; amountUsd: number }
@@ -114,6 +116,7 @@ function App() {
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
                 <dt className="text-sm text-slate-300">Dólares disponíveis</dt>
                 <dd className="mt-1 text-xl font-semibold">{usd.format(account.usdAvailable)}</dd>
+                <dd className="mt-1 text-sm text-slate-300">{usd.format(account.usdReserved)} reservados</dd>
               </div>
             </dl>
           ) : (
@@ -143,6 +146,7 @@ function App() {
             </p>
           )}
         </section>
+        <OrderPanel headers={demoHeaders} canTrade={Boolean(account)} onChanged={refresh} />
       </main>
     </div>
   )

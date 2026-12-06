@@ -16,7 +16,7 @@ public sealed class MySqlAccountRepository(GlobalTradeDbContext db)
         var affectedRows = await db.Accounts
             .Where(account => account.Id == accountId
                 && account.BrlBalance >= exchange.AmountBrl
-                && account.UsdAvailable <= DemoAccount.MaxBalance - exchange.AmountUsd)
+                && account.UsdAvailable + account.UsdReserved <= DemoAccount.MaxBalance - exchange.AmountUsd)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(account => account.BrlBalance, account => account.BrlBalance - exchange.AmountBrl)
                 .SetProperty(account => account.UsdAvailable, account => account.UsdAvailable + exchange.AmountUsd),

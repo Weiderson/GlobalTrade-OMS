@@ -1,6 +1,19 @@
+using GlobalTrade.Infrastructure;
 using GlobalTrade.Worker;
+using Microsoft.EntityFrameworkCore;
+using RabbitMQ.Client;
 
 var builder = Host.CreateApplicationBuilder(args);
+builder.Logging.AddSimpleConsole(options => options.IncludeScopes = true);
+var mysql = builder.Configuration.GetConnectionString("MySql") ??
+    throw new InvalidOperationException("Configure a variável ConnectionStrings__MySql.");
+var rabbit = builder.Configuration.GetConnectionString("RabbitMq") ??
+    throw new InvalidOperationException("Configure a variável ConnectionStrings__RabbitMq.");
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddDbContext<GlobalTradeDbContext>(options => options.UseMySQL(mysql));
+builder.Services.AddScoped<MySqlOrderExecution>();
+builder.Services.AddSingleton(new ConnectionFactory { Uri = new Uri(rabbit), AutomaticRecoveryEnabled = false });
 builder.Services.AddHostedService<OrderWorker>();
 
 await builder.Build().RunAsync();

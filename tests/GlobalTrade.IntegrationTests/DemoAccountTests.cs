@@ -12,7 +12,7 @@ using Xunit;
 
 namespace GlobalTrade.IntegrationTests;
 
-public sealed class DemoAccountTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed partial class DemoAccountTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> app;
 

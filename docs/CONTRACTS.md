@@ -12,7 +12,7 @@ O Hub SignalR está disponível em `/hubs/market`, incluindo o endpoint padrão 
 
 ## REST de negócio
 
-A consulta de conta e o câmbio estão disponíveis. As rotas de ordens e auditoria estão previstas para etapas posteriores. O corpo usa JSON com propriedades em camelCase. UUIDs são strings, datas usam ISO 8601 em UTC e decimais são números JSON. Os valores permitidos de `status` são `Pending`, `Executed` e `Rejected`.
+A conta demo, o câmbio e as ordens de compra estão disponíveis. A consulta de auditoria está prevista para a próxima integração. O corpo usa JSON com propriedades em camelCase. UUIDs são strings, datas usam ISO 8601 em UTC e decimais são números JSON. Os valores permitidos de `status` são `Pending`, `Executed` e `Rejected`.
 
 Envie `X-Demo-Account: demo` em todas as rotas abaixo. A API deve aceitar exatamente um valor `demo` e resolver a conta sem aceitar um identificador arbitrário do cliente. Cabeçalho ausente, repetido ou inválido retorna `401`. A migração inicial do MySQL cria a conta Investidor Demo com BRL 10000, USD 500 disponíveis e USD 0 reservados. O cabeçalho identifica a conta de demonstração.
 
@@ -34,7 +34,7 @@ Nos POSTs envie também `Content-Type: application/json`. Os erros de negócio u
 | `OrderResponse` | `id`, `symbol`, `quantity`, `unitPriceUsd`, `reservedUsd`, `status`, `createdAt` |
 | `OrderAuditEntryResponse` | `messageId`, `status`, `occurredAt`, `reason` (string ou null) |
 
-O câmbio usa a taxa simulada fixa de 0,20 USD por BRL. O cálculo aplica `amountBrl × usdPerBrl × (1 − 0.005)`, arredondando o resultado final a duas casas decimais com pontos médios para longe de zero. Por exemplo, BRL 1000 à taxa 0,20 resulta em USD 199. O valor solicitado deve ser positivo, ter no máximo duas casas decimais, caber no saldo de até 9.999.999.999.999.999,99 BRL e render pelo menos USD 0,01. As ordens aceitam apenas compras, com quantidade decimal positiva, para AAPL, NVDA, MSFT, VOO e AMZN.
+O câmbio usa a taxa simulada fixa de 0,20 USD por BRL. O cálculo aplica `amountBrl × usdPerBrl × (1 − 0.005)`, arredondando o resultado final a duas casas decimais com pontos médios para longe de zero. Por exemplo, BRL 1000 à taxa 0,20 resulta em USD 199. O valor solicitado deve ser positivo, ter no máximo duas casas decimais, caber no saldo de até 9.999.999.999.999.999,99 BRL e render pelo menos USD 0,01. As ordens aceitam apenas compras de quantidade positiva com até seis casas decimais para AAPL, NVDA, MSFT, VOO e AMZN. O backend usa preços simulados e arredonda a reserva a centavos de dólar com pontos médios para longe de zero. Uma ordem deve reservar pelo menos USD 0,01. A cotação aplicada fica registrada na ordem.
 
 ## SignalR
 
@@ -49,12 +49,12 @@ Eventos servidor → cliente previstos para `/hubs/market`:
 
 ## RabbitMQ
 
-Exchanges duráveis do tipo `direct` e filas duráveis, com mensagens JSON persistentes:
+O Worker declara exchanges duráveis do tipo `direct` e filas duráveis, com mensagens JSON persistentes:
 
 | Exchange | Chave de roteamento | Fila | Consumidor |
 | --- | --- | --- | --- |
 | `globaltrade.orders` | `order.created` | `globaltrade.orders.execute` | Worker |
-| `globaltrade.orders` | `order.status.changed` | `globaltrade.orders.status` | API |
+| `globaltrade.orders` | `order.status.changed` | `globaltrade.orders.status` | API (consumo previsto) |
 | `globaltrade.orders.dlx` | `order.execution.failed` | `globaltrade.orders.execute.dlq` | Operação |
 | `globaltrade.orders.dlx` | `order.status.failed` | `globaltrade.orders.status.dlq` | Operação |
 
@@ -71,4 +71,4 @@ O identificador AMQP `MessageId` deve repetir o UUID do campo JSON `messageId`. 
 - O Worker publica a mudança de status por meio do RabbitMQ. A API consome e encaminha ao Hub. Grave o evento de status na outbox de forma atômica com a transição para impedir perda da notificação.
 - Use retry exponencial com Polly para falhas transitórias, com até três novas tentativas por mensagem antes da DLQ da fila de origem. Um erro de negócio definitivo encerra a ordem como `Rejected`. Se uma falha de infraestrutura esgotar o retry, a DLQ precisa permitir reprocessar a ordem pendente ou rejeitá-la com liberação auditada do saldo.
 
-Persistência de ordens e posições no MySQL, auditoria em MongoDB, outbox, consumidor RabbitMQ, execução de ordens, fallback de cotações, emissão SignalR e Docker Compose permanecem pendentes.
+Ordens, posições, outbox e registro de mensagens processadas são persistidos no MySQL. O Worker publica a outbox, executa as ordens simuladas e publica a mudança de status. Uma posição fora do limite de precisão causa rejeição com devolução da reserva. Auditoria em MongoDB, consumo dos eventos de status pela API, cotações em tempo real, fallback externo e Docker Compose permanecem pendentes.
