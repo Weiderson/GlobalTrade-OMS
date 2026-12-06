@@ -23,6 +23,15 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017/tcp
+        options: >-
+          --health-cmd="mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -32,6 +41,7 @@ jobs:
       - run: dotnet build --no-restore
       - run: dotnet test --no-build --verbosity normal
         env:
+          GLOBALTRADE_TEST_MONGO: mongodb://127.0.0.1:${{ job.services.mongodb.ports[27017] }}/globaltrade_audit_tests
           GLOBALTRADE_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};Database=globaltrade_tests;User ID=globaltrade;Password=test-only;SslMode=Disabled;AllowPublicKeyRetrieval=true
 
   frontend:

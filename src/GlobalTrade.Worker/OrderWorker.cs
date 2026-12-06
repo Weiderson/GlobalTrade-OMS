@@ -34,11 +34,12 @@ public sealed class OrderWorker(
                 var options = new CreateChannelOptions(
                     publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true);
                 await using var channel = await connection.CreateChannelAsync(options, stoppingToken);
-                await DeclareTopologyAsync(channel, stoppingToken);
+                await RabbitTopology.DeclareAsync(channel, stoppingToken);
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
                     await PublishPendingAsync(channel, stoppingToken);
+                    await BackfillAuditAsync(channel, stoppingToken);
                     var delivery = await channel.BasicGetAsync(OrderMessaging.ExecutionQueue, autoAck: false, stoppingToken);
                     if (delivery is null)
                     {
@@ -72,20 +73,47 @@ public sealed class OrderWorker(
         {
             using var logScope = logger.BeginScope(new Dictionary<string, object>
                 { ["OrderId"] = entry.OrderId, ["MessageId"] = entry.Id });
-            var properties = new BasicProperties
-            {
-                MessageId = entry.Id.ToString(),
-                ContentType = "application/json",
-                Persistent = true
-            };
-
-            await channel.BasicPublishAsync(OrderMessaging.Exchange, entry.RoutingKey, mandatory: true,
-                properties, Encoding.UTF8.GetBytes(entry.Payload), cancellationToken);
+            await PublishAsync(channel, entry, OrderMessaging.Exchange, entry.RoutingKey, cancellationToken);
             var now = clock.GetUtcNow().UtcDateTime;
             await db.OutboxMessages.Where(row => row.Id == entry.Id && row.PublishedAt == null)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.PublishedAt, now), cancellationToken);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.PublishedAt, now)
+                    .SetProperty(row => row.AuditPublishedAt, now), cancellationToken);
             logger.LogInformation("Evento {RoutingKey} confirmado pelo RabbitMQ.", entry.RoutingKey);
         }
+    }
+
+    private async Task BackfillAuditAsync(IChannel channel, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
+        var backlog = await db.OutboxMessages.AsNoTracking()
+            .Where(entry => entry.AuditPublishedAt == null && entry.PublishedAt != null)
+            .OrderBy(entry => entry.CreatedAt).Take(32).ToListAsync(cancellationToken);
+
+        foreach (var entry in backlog)
+        {
+            await PublishAsync(channel, entry, string.Empty, OrderMessaging.AuditQueue, cancellationToken);
+            var now = clock.GetUtcNow().UtcDateTime;
+            await db.OutboxMessages.Where(row => row.Id == entry.Id && row.AuditPublishedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.AuditPublishedAt, now), cancellationToken);
+            logger.LogInformation("Auditoria histórica enfileirada. Ordem {OrderId}, mensagem {MessageId}.",
+                entry.OrderId, entry.Id);
+        }
+    }
+
+    private static async Task PublishAsync(IChannel channel, OutboxMessage entry,
+        string exchange, string routingKey, CancellationToken cancellationToken)
+    {
+        var properties = new BasicProperties
+        {
+            MessageId = entry.Id.ToString(),
+            ContentType = "application/json",
+            Type = entry.RoutingKey,
+            Persistent = true
+        };
+
+        await channel.BasicPublishAsync(exchange, routingKey, mandatory: true,
+            properties, Encoding.UTF8.GetBytes(entry.Payload), cancellationToken);
     }
 
     private async Task ProcessDeliveryAsync(IChannel channel, BasicGetResult delivery, CancellationToken cancellationToken)
@@ -130,33 +158,4 @@ public sealed class OrderWorker(
         logger.LogInformation("Evento de ordem processado.");
     }
 
-    private static async Task DeclareTopologyAsync(IChannel channel, CancellationToken cancellationToken)
-    {
-        await channel.ExchangeDeclareAsync(OrderMessaging.Exchange, ExchangeType.Direct, durable: true,
-            cancellationToken: cancellationToken);
-        await channel.ExchangeDeclareAsync(OrderMessaging.DeadLetterExchange, ExchangeType.Direct, durable: true,
-            cancellationToken: cancellationToken);
-
-        await BindQueueAsync(channel, OrderMessaging.ExecutionQueue, OrderMessaging.CreatedKey,
-            OrderMessaging.ExecutionFailedKey, cancellationToken);
-        await BindQueueAsync(channel, OrderMessaging.StatusQueue, OrderMessaging.StatusKey,
-            OrderMessaging.StatusFailedKey, cancellationToken);
-    }
-
-    private static async Task BindQueueAsync(IChannel channel, string queue, string key, string deadLetterKey,
-        CancellationToken cancellationToken)
-    {
-        var deadLetters = queue + ".dlq";
-        await channel.QueueDeclareAsync(deadLetters, durable: true, exclusive: false, autoDelete: false,
-            cancellationToken: cancellationToken);
-        await channel.QueueBindAsync(deadLetters, OrderMessaging.DeadLetterExchange, deadLetterKey,
-            cancellationToken: cancellationToken);
-        await channel.QueueDeclareAsync(queue, durable: true, exclusive: false, autoDelete: false,
-            arguments: new Dictionary<string, object?>
-            {
-                ["x-dead-letter-exchange"] = OrderMessaging.DeadLetterExchange,
-                ["x-dead-letter-routing-key"] = deadLetterKey
-            }, cancellationToken: cancellationToken);
-        await channel.QueueBindAsync(queue, OrderMessaging.Exchange, key, cancellationToken: cancellationToken);
-    }
 }

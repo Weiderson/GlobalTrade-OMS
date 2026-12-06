@@ -128,6 +128,9 @@ namespace GlobalTrade.Infrastructure.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");
 
+                    b.Property<DateTime?>("AuditPublishedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -149,6 +152,8 @@ namespace GlobalTrade.Infrastructure.Migrations
                         .HasColumnType("varchar(32)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AuditPublishedAt", "CreatedAt");
 
                     b.HasIndex("PublishedAt", "CreatedAt");
 

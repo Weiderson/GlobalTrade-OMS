@@ -53,6 +53,7 @@ public sealed class GlobalTradeDbContext(DbContextOptions<GlobalTradeDbContext> 
         outbox.Property(entry => entry.OrderId).HasConversion<string>().HasMaxLength(36);
         outbox.Property(entry => entry.RoutingKey).HasMaxLength(32);
         outbox.HasIndex(entry => new { entry.PublishedAt, entry.CreatedAt });
+        outbox.HasIndex(entry => new { entry.AuditPublishedAt, entry.CreatedAt });
 
         var processed = builder.Entity<ProcessedMessage>();
         processed.HasKey(entry => entry.Id);

@@ -3,6 +3,7 @@ using GlobalTrade.Application;
 using GlobalTrade.Domain;
 using GlobalTrade.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using RabbitMQ.Client;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
@@ -24,6 +25,17 @@ builder.Services.AddScoped<MySqlOrders>();
 builder.Services.AddScoped<IBuyOrderStore>(services => services.GetRequiredService<MySqlOrders>());
 builder.Services.AddScoped<IOrderRepository>(services => services.GetRequiredService<MySqlOrders>());
 
+if (builder.Configuration.GetConnectionString("RabbitMq") is { Length: > 0 } rabbit)
+{
+    builder.Services.AddSingleton(new ConnectionFactory { Uri = new Uri(rabbit), AutomaticRecoveryEnabled = false });
+    builder.Services.AddHostedService<MarketEventRelay>();
+}
+
+if (builder.Configuration.GetConnectionString("MongoDb") is { Length: > 0 } mongo)
+{
+    builder.Services.AddSingleton<IOrderAuditRepository>(new MongoOrderAuditRepository(mongo));
+}
+
 var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
@@ -33,12 +45,13 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.Use(MarketHub.ValidateDemoAsync);
 app.UseSwagger();
 app.UseSwaggerUI();
 
 app.MapDemoAccountEndpoints();
 app.MapHealthChecks("/health");
-app.MapHub<MarketHub>("/hubs/market");
+app.MapHub<MarketHub>(MarketHub.Path);
 
 await app.RunAsync();
 

@@ -1,5 +1,6 @@
 using GlobalTrade.Application;
 using GlobalTrade.Domain;
+using MongoDB.Driver;
 
 namespace GlobalTrade.Api;
 
@@ -12,6 +13,9 @@ internal static class BuyOrderEndpoints
         api.MapGet("/orders", ListAsync).Produces<OrderResponse[]>().ProducesProblem(401);
         api.MapGet("/orders/{orderId}", FindAsync)
             .Produces<OrderResponse>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(404);
+        api.MapGet("/orders/{orderId}/audit", AuditAsync)
+            .Produces<OrderAuditEntryResponse[]>().ProducesProblem(400).ProducesProblem(401)
+            .ProducesProblem(404).ProducesProblem(503);
     }
 
     private static async Task<IResult> CreateAsync(CreateOrderRequest request, IMarketDataProvider market,
@@ -51,6 +55,34 @@ internal static class BuyOrderEndpoints
             ? Results.Problem(title: "Ordem não encontrada.", statusCode: 404)
             : Results.Ok(BuyOrders.ToResponse(order));
     }
+
+    private static async Task<IResult> AuditAsync(Guid orderId, IOrderRepository orders, IServiceProvider services,
+        CancellationToken cancellationToken)
+    {
+        if (await orders.FindAsync(DemoAccount.Id, orderId, cancellationToken) is null)
+        {
+            return Results.Problem(title: "Ordem não encontrada.", statusCode: 404);
+        }
+
+        var audit = services.GetService<IOrderAuditRepository>();
+        if (audit is null) return AuditUnavailable();
+
+        try
+        {
+            var entries = await audit.ListAsync(orderId, cancellationToken);
+            return Results.Ok(entries.Select(entry => new OrderAuditEntryResponse(
+                entry.MessageId, entry.Status, entry.OccurredAt, entry.Reason)));
+        }
+        catch (Exception ex) when (ex is MongoException or TimeoutException)
+        {
+            services.GetRequiredService<ILoggerFactory>().CreateLogger("OrderAudit")
+                .LogWarning(ex, "Auditoria indisponível para a ordem {OrderId}.", orderId);
+            return AuditUnavailable();
+        }
+    }
+
+    private static IResult AuditUnavailable() =>
+        Results.Problem(title: "Auditoria temporariamente indisponível.", statusCode: 503);
 
     private static IResult InvalidQuantity() =>
         Results.ValidationProblem(new Dictionary<string, string[]>

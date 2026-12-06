@@ -8,6 +8,10 @@
     <ProjectReference Include="../GlobalTrade.Application/GlobalTrade.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
+    <PackageReference Include="Microsoft.Extensions.Resilience" Version="10.11.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
     <PackageReference Include="MySql.EntityFrameworkCore" Version="10.0.12" />
   </ItemGroup>
 </Project>
