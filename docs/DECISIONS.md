@@ -20,3 +20,15 @@ A validação foi executada em Linux com .NET 10.0.100, Node 20.20.2 e npm 10.9.
 | 2026-12-06 | Integração contínua | Executar os testes HTTP de conta e câmbio contra um serviço MySQL separado no job de backend. | Verifica operações concorrentes com a semântica real do banco de dados. |
 
 No Linux, passaram o restore, o build e 14 testes (12 unitários e 2 de integração) com MySQL 8.4.7. O frontend compilou com Node 20 e npm 10. No teste pelo proxy do Vite com um banco novo, a conta iniciou com R$ 10.000 e US$ 500. A conversão de R$ 1.000 creditou US$ 199 e deixou os saldos em R$ 9.000 e US$ 699.
+
+## Ordens de compra
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-06 | Compra fracionada | Usar preços simulados fixos, seis casas para quantidade e reserva arredondada a centavos. | Mantém a execução reproduzível e a reserva igual ao valor consumido ou devolvido. |
+| 2026-12-06 | Mensageria e posição | Usar outbox com confirmação de publicação e gravar a execução, a posição, o marcador da mensagem e o evento de status na mesma transação. | Permite que o RabbitMQ entregue a mesma mensagem novamente sem duplicar o débito ou a posição. |
+| 2026-12-06 | Painel | Atualizar as ordens por consulta manual nesta etapa. | Permite verificar o fluxo completo enquanto a entrega por SignalR está pendente. |
+
+A auditoria MongoDB, o consumo dos eventos de status pela API e as cotações em tempo real continuam pendentes.
+
+O build .NET, os 18 testes (14 unitários e 4 de integração) e o build do frontend passaram. No teste com MySQL 8.4.7 e RabbitMQ 4.0.5, uma compra de 0,75 AAPL foi executada com reserva de US$ 150. O mesmo evento foi entregue novamente sem alterar o saldo ou a posição. Uma mensagem JSON inválida foi encaminhada à DLQ.

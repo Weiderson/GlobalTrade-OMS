@@ -1,11 +1,11 @@
 # GlobalTrade OMS
 
-Base de um sistema de demonstração para negociação de ativos internacionais e câmbio de BRL para USD. O painel consulta a conta Investidor Demo e realiza câmbio simulado de BRL para USD. A API cria a tabela e inicializa os saldos na primeira execução com MySQL. Os fluxos de negociação previstos estão em [Contratos](docs/CONTRACTS.md).
+Base de um sistema de demonstração para negociação de ativos internacionais e câmbio de BRL para USD. O painel consulta a conta Investidor Demo e realiza câmbio simulado de BRL para USD e envia ordens de compra fracionadas. A API cria a tabela e inicializa os saldos na primeira execução com MySQL. Os fluxos de negociação previstos estão em [Contratos](docs/CONTRACTS.md).
 
 ## Pré-requisitos
 
 - Git, SDK .NET 10 e Node.js 20 com npm.
-- MySQL 8.4 com InnoDB. Use uma instância local ou Docker.
+- MySQL 8.4 com InnoDB e RabbitMQ 4 para executar as ordens. Use instâncias locais ou Docker.
 - Acesso ao NuGet e ao registry do npm para instalar dependências.
 
 ## MySQL local
@@ -53,6 +53,22 @@ $env:GLOBALTRADE_TEST_MYSQL = 'Server=127.0.0.1;Port=3306;Database=globaltrade_t
 dotnet test --no-build --verbosity normal
 ```
 
+## RabbitMQ local para ordens
+
+Para desenvolvimento com Docker, inicie o broker e publique as portas apenas no loopback.
+
+```powershell
+docker run --name globaltrade-rabbitmq -p 127.0.0.1:5672:5672 -p 127.0.0.1:15672:15672 -e RABBITMQ_DEFAULT_USER=globaltrade -e RABBITMQ_DEFAULT_PASS=local-only -d rabbitmq:4-management
+```
+
+Configure `ConnectionStrings__MySql` com o mesmo banco usado pela API na sessão PowerShell do Worker. Nessa sessão, configure também a conexão ao broker:
+
+```powershell
+$env:ConnectionStrings__RabbitMq = 'amqp://globaltrade:local-only@127.0.0.1:5672/'
+```
+
+Inicie primeiro a API para aplicar as migrações e então inicie o Worker. Uma ordem aceita aparece como pendente. Use **Atualizar ordens** no painel para consultar o resultado do processamento simulado.
+
 ## Execução local
 
 Em terminais PowerShell separados na raiz do clone:
@@ -67,7 +83,7 @@ Em terminais PowerShell separados na raiz do clone:
 | Frontend | 5173 | Local, com o comando acima |
 | MySQL | 3306 | Local, com os comandos acima |
 | MongoDB | 27017 | Previsto |
-| RabbitMQ | 5672 | Previsto |
-| Painel RabbitMQ | 15672 | Previsto |
+| RabbitMQ | 5672 | Local, com o comando acima |
+| Painel RabbitMQ | 15672 | Local, com o comando acima |
 
 O arquivo `.env.example` documenta os nomes das variáveis e usa valores de exemplo. As aplicações .NET leem variáveis do ambiente do processo. O Vite encaminha `/api` para a API local na porta 8080. Em uma implantação com o build estático, sirva o frontend e `/api` sob a mesma origem. A configuração de Docker Compose para a stack completa será entregue junto às integrações.

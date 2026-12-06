@@ -18,6 +18,8 @@ internal static class DemoAccountEndpoints
             return await next(context);
         });
 
+        demo.MapBuyOrderEndpoints();
+
         demo.MapGet("/account", GetAccountAsync)
             .Produces<AccountResponse>()
             .ProducesProblem(401)

@@ -18,6 +18,11 @@ builder.Services.AddScoped<MySqlAccountRepository>();
 builder.Services.AddScoped<IAccountRepository>(services => services.GetRequiredService<MySqlAccountRepository>());
 builder.Services.AddScoped<IAccountExchangeStore>(services => services.GetRequiredService<MySqlAccountRepository>());
 builder.Services.AddScoped<DemoExchange>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IMarketDataProvider, SimulatedMarketDataProvider>();
+builder.Services.AddScoped<MySqlOrders>();
+builder.Services.AddScoped<IBuyOrderStore>(services => services.GetRequiredService<MySqlOrders>());
+builder.Services.AddScoped<IOrderRepository>(services => services.GetRequiredService<MySqlOrders>());
 
 var app = builder.Build();
 
