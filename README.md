@@ -1,11 +1,29 @@
 # GlobalTrade OMS
 
-Base de um sistema de demonstração para negociação de ativos internacionais e câmbio de BRL para USD. Esta etapa entrega a solução .NET 10, a API inicial, o host do Worker, o cálculo isolado de câmbio com testes e a SPA inicial. Os fluxos de negociação e as integrações previstas estão em [Contratos](docs/CONTRACTS.md).
+Base de um sistema de demonstração para negociação de ativos internacionais e câmbio de BRL para USD. O painel consulta a conta Investidor Demo e realiza câmbio simulado de BRL para USD. A API cria a tabela e inicializa os saldos na primeira execução com MySQL. Os fluxos de negociação previstos estão em [Contratos](docs/CONTRACTS.md).
 
 ## Pré-requisitos
 
 - Git, SDK .NET 10 e Node.js 20 com npm.
+- MySQL 8.4 com InnoDB. Use uma instância local ou Docker.
 - Acesso ao NuGet e ao registry do npm para instalar dependências.
+
+## MySQL local
+
+Os comandos abaixo iniciam um MySQL de desenvolvimento via Docker. A porta 3306 é publicada apenas no loopback. As senhas são exemplos para uso local.
+
+```powershell
+docker run --name globaltrade-mysql -p 127.0.0.1:3306:3306 -e MYSQL_ROOT_PASSWORD=local-root-only -e MYSQL_DATABASE=globaltrade -e MYSQL_USER=globaltrade -e MYSQL_PASSWORD=local-only -d mysql:8.4
+docker logs -f globaltrade-mysql
+```
+
+Aguarde a mensagem de que o servidor aceita conexões na porta 3306 e pressione Ctrl+C para sair dos logs. Para reaproveitar um contêiner existente e parado, use `docker start globaltrade-mysql`.
+
+Na sessão PowerShell da API, configure a conexão. As credenciais devem ter permissão para aplicar a migração inicial no banco `globaltrade`.
+
+```powershell
+$env:ConnectionStrings__MySql = 'Server=127.0.0.1;Port=3306;Database=globaltrade;User ID=globaltrade;Password=local-only;SslMode=Disabled;AllowPublicKeyRetrieval=true'
+```
 
 ## Verificação local no PowerShell
 
@@ -14,7 +32,7 @@ Na raiz do clone, execute cada linha e confirme que termina com sucesso antes de
 ```powershell
 dotnet restore
 dotnet build --no-restore
-dotnet test --no-build --verbosity normal
+dotnet test tests/GlobalTrade.UnitTests --no-build --verbosity normal
 
 Push-Location frontend
 try {
@@ -25,6 +43,14 @@ try {
 } finally {
     Pop-Location
 }
+```
+
+Os testes de integração falam com um banco isolado. No MySQL local criado acima, configure-o assim:
+
+```powershell
+docker exec globaltrade-mysql mysql -u root -plocal-root-only -e "CREATE DATABASE IF NOT EXISTS globaltrade_tests; GRANT ALL ON globaltrade_tests.* TO 'globaltrade'@'%';"
+$env:GLOBALTRADE_TEST_MYSQL = 'Server=127.0.0.1;Port=3306;Database=globaltrade_tests;User ID=globaltrade;Password=local-only;SslMode=Disabled;AllowPublicKeyRetrieval=true'
+dotnet test --no-build --verbosity normal
 ```
 
 ## Execução local
@@ -39,9 +65,9 @@ Em terminais PowerShell separados na raiz do clone:
 | --- | ---: | --- |
 | API | 8080 | Local, com o comando acima |
 | Frontend | 5173 | Local, com o comando acima |
-| MySQL | 3306 | Previsto |
+| MySQL | 3306 | Local, com os comandos acima |
 | MongoDB | 27017 | Previsto |
 | RabbitMQ | 5672 | Previsto |
 | Painel RabbitMQ | 15672 | Previsto |
 
-O arquivo `.env.example` documenta os nomes das variáveis e usa valores de exemplo. As aplicações .NET leem variáveis do ambiente do processo. A configuração de Docker Compose será entregue junto às integrações.
+O arquivo `.env.example` documenta os nomes das variáveis e usa valores de exemplo. As aplicações .NET leem variáveis do ambiente do processo. O Vite encaminha `/api` para a API local na porta 8080. Em uma implantação com o build estático, sirva o frontend e `/api` sob a mesma origem. A configuração de Docker Compose para a stack completa será entregue junto às integrações.

@@ -10,3 +10,13 @@
 Pendências da próxima etapa estão em [Contratos](CONTRACTS.md). Incluem os adaptadores de Infrastructure, Dockerfiles multi-stage, Compose e testes dos fluxos ainda não implementados.
 
 A validação foi executada em Linux com .NET 10.0.100, Node 20.20.2 e npm 10.9.11. O primeiro restore paralelo saiu com código 1 porque o ambiente bloqueia os sockets Unix usados pelos processos do MSBuild. O restore e o build passaram após limitar o MSBuild a um processo e desativar a compilação compartilhada no build local. Os seis testes xUnit e o build do frontend passaram. A API respondeu com HTTP 200 em `/health`, no Swagger e na negociação do Hub. O Worker iniciou. A validação local usa as mesmas etapas do CI, com os ajustes de execução do MSBuild restritos ao ambiente de desenvolvimento.
+
+## Conta demo e câmbio
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-06 | Conta demo e câmbio | Usar MySQL com EF Core 10, migração com seed e taxa simulada fixa de 0,20 USD por BRL. | Reproduz a conta inicial e o cálculo de câmbio independentemente de um serviço externo. |
+| 2026-12-06 | Consistência do saldo | Condicionar o débito e o crédito ao saldo disponível em uma única atualização MySQL. | O banco coordena conversões concorrentes e só autoriza uma escrita se ambos os saldos admitirem a operação. |
+| 2026-12-06 | Integração contínua | Executar os testes HTTP de conta e câmbio contra um serviço MySQL separado no job de backend. | Verifica operações concorrentes com a semântica real do banco de dados. |
+
+No Linux, passaram o restore, o build e 14 testes (12 unitários e 2 de integração) com MySQL 8.4.7. O frontend compilou com Node 20 e npm 10. No teste pelo proxy do Vite com um banco novo, a conta iniciou com R$ 10.000 e US$ 500. A conversão de R$ 1.000 creditou US$ 199 e deixou os saldos em R$ 9.000 e US$ 699.
