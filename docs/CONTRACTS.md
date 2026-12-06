@@ -4,7 +4,7 @@
 
 | Método e rota | Cabeçalhos e corpo da requisição | Resposta |
 | --- | --- | --- |
-| `GET /health` | Sem cabeçalho específico e sem corpo | `200 text/plain` com `Healthy`. O código `503` fica reservado para uma verificação malsucedida quando forem adicionados checks de dependências. |
+| `GET /health` | Sem cabeçalho específico e sem corpo | `200 text/plain` com `Healthy` se o MySQL estiver acessível, ou `503 text/plain` com `Unhealthy` se a conexão falhar após a inicialização. |
 | `GET /swagger/index.html` | Sem cabeçalho específico e sem corpo | `200 text/html` com Swagger UI. |
 | `GET /swagger/v1/swagger.json` | Sem cabeçalho específico e sem corpo | `200 application/json` com o documento OpenAPI da API. |
 
@@ -12,14 +12,14 @@ O Hub SignalR está disponível em `/hubs/market`, incluindo o endpoint padrão 
 
 ## REST de negócio
 
-Os endpoints desta seção estão definidos para implementação posterior. O corpo usa JSON com propriedades em camelCase. UUIDs são strings, datas usam ISO 8601 em UTC e decimais são números JSON. Os valores permitidos de `status` são `Pending`, `Executed` e `Rejected`.
+A consulta de conta e o câmbio estão disponíveis. As rotas de ordens e auditoria estão previstas para etapas posteriores. O corpo usa JSON com propriedades em camelCase. UUIDs são strings, datas usam ISO 8601 em UTC e decimais são números JSON. Os valores permitidos de `status` são `Pending`, `Executed` e `Rejected`.
 
-Envie `X-Demo-Account: demo` em todas as rotas abaixo. A API deve aceitar exatamente um valor `demo` e resolver a conta sem aceitar um identificador arbitrário do cliente. Cabeçalho ausente, repetido ou inválido retorna `401`. O seed do MySQL criará a conta Investidor Demo com BRL 10000, USD 500 disponíveis e USD 0 reservados. O cabeçalho identifica a conta de demonstração.
+Envie `X-Demo-Account: demo` em todas as rotas abaixo. A API deve aceitar exatamente um valor `demo` e resolver a conta sem aceitar um identificador arbitrário do cliente. Cabeçalho ausente, repetido ou inválido retorna `401`. A migração inicial do MySQL cria a conta Investidor Demo com BRL 10000, USD 500 disponíveis e USD 0 reservados. O cabeçalho identifica a conta de demonstração.
 
 | Método e rota | Corpo | Sucesso | Erros específicos |
 | --- | --- | --- | --- |
 | `GET /api/account` | Sem corpo | `200` com `AccountResponse` | `404` se a conta ainda não existir |
-| `POST /api/exchanges` | `{"amountBrl":1000.00}` | `200` com `ExchangeResponse` após a transação | `400` para valor inválido, `409` para saldo BRL insuficiente, `503` se a taxa estiver indisponível |
+| `POST /api/exchanges` | `{"amountBrl":1000.00}` | `200` com `ExchangeResponse` após a transação | `400` para valor inválido, `409` se o saldo BRL for insuficiente ou o crédito exceder a capacidade do saldo USD |
 | `POST /api/orders` | `{"symbol":"AAPL","quantity":0.25}` | `202`, cabeçalho `Location: /api/orders/{orderId}` e `OrderResponse` em `Pending` | `400` para ativo ou quantidade inválidos, `409` para saldo USD insuficiente, `503` se a cotação estiver indisponível |
 | `GET /api/orders` | Sem corpo | `200` com lista de `OrderResponse`, do mais recente ao mais antigo | `404` se a conta ainda não existir |
 | `GET /api/orders/{orderId}` | Sem corpo | `200` com `OrderResponse` | `400` para UUID inválido, `404` se a ordem não pertencer à conta ou não existir |
@@ -34,7 +34,7 @@ Nos POSTs envie também `Content-Type: application/json`. Os erros de negócio u
 | `OrderResponse` | `id`, `symbol`, `quantity`, `unitPriceUsd`, `reservedUsd`, `status`, `createdAt` |
 | `OrderAuditEntryResponse` | `messageId`, `status`, `occurredAt`, `reason` (string ou null) |
 
-A cotação de câmbio expressa USD por BRL. O cálculo isolado disponível aplica `amountBrl × usdPerBrl × (1 − 0.005)`, arredondando o resultado final a duas casas decimais com pontos médios para longe de zero. Por exemplo, BRL 1000 à taxa 0,20 resulta em USD 199. Os valores de entrada e a taxa devem ser positivos. As ordens aceitam apenas compras, com quantidade decimal positiva, para AAPL, NVDA, MSFT, VOO e AMZN.
+O câmbio usa a taxa simulada fixa de 0,20 USD por BRL. O cálculo aplica `amountBrl × usdPerBrl × (1 − 0.005)`, arredondando o resultado final a duas casas decimais com pontos médios para longe de zero. Por exemplo, BRL 1000 à taxa 0,20 resulta em USD 199. O valor solicitado deve ser positivo, ter no máximo duas casas decimais, caber no saldo de até 9.999.999.999.999.999,99 BRL e render pelo menos USD 0,01. As ordens aceitam apenas compras, com quantidade decimal positiva, para AAPL, NVDA, MSFT, VOO e AMZN.
 
 ## SignalR
 
@@ -65,10 +65,10 @@ O identificador AMQP `MessageId` deve repetir o UUID do campo JSON `messageId`. 
 
 ## Consistência e processamento
 
-- Dentro de uma transação MySQL, o câmbio debita BRL e credita USD. Na criação da ordem, reserve USD com atualização que verifique o saldo ainda disponível. Crie a ordem `Pending` e grave seu evento em `OutboxMessages` na mesma transação. A API pode retornar `202` após o commit.
+- Uma atualização atômica no MySQL verifica o saldo e, em caso de sucesso, debita BRL e credita USD na mesma instrução. Na criação da ordem, reserve USD com atualização que verifique o saldo ainda disponível. Crie a ordem `Pending` e grave seu evento em `OutboxMessages` na mesma transação. A API pode retornar `202` após o commit.
 - O publicador da outbox só marca uma mensagem como enviada após confirmação do RabbitMQ. A entrega pode ocorrer mais de uma vez. Aplique restrição de unicidade em `ProcessedMessages.MessageId` e grave o marcador na mesma transação MySQL que muda a ordem e o saldo. Na execução, consuma a reserva e atualize a posição. Na rejeição definitiva, devolva a reserva ao saldo disponível.
 - Grave a auditoria no MongoDB com chave idempotente por `MessageId`. Uma falha entre o commit MySQL e a gravação da auditoria deve permitir retomar a gravação sem debitar o saldo de novo. Só confirme a entrega da ordem após a auditoria ter sido gravada ou ter trabalho durável registrado para retomada.
 - O Worker publica a mudança de status por meio do RabbitMQ. A API consome e encaminha ao Hub. Grave o evento de status na outbox de forma atômica com a transição para impedir perda da notificação.
 - Use retry exponencial com Polly para falhas transitórias, com até três novas tentativas por mensagem antes da DLQ da fila de origem. Um erro de negócio definitivo encerra a ordem como `Rejected`. Se uma falha de infraestrutura esgotar o retry, a DLQ precisa permitir reprocessar a ordem pendente ou rejeitá-la com liberação auditada do saldo.
 
-Persistência MySQL e MongoDB, seed, outbox, consumidor RabbitMQ, execução de ordens, fallback de cotações, emissão SignalR e Docker Compose permanecem pendentes.
+Persistência de ordens e posições no MySQL, auditoria em MongoDB, outbox, consumidor RabbitMQ, execução de ordens, fallback de cotações, emissão SignalR e Docker Compose permanecem pendentes.

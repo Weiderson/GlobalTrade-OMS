@@ -7,6 +7,7 @@
     <Project Path="src/GlobalTrade.Worker/GlobalTrade.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/GlobalTrade.IntegrationTests/GlobalTrade.IntegrationTests.csproj" />
     <Project Path="tests/GlobalTrade.UnitTests/GlobalTrade.UnitTests.csproj" />
   </Folder>
 </Solution>

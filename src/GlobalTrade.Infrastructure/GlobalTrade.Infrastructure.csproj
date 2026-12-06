@@ -7,4 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../GlobalTrade.Application/GlobalTrade.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MySql.EntityFrameworkCore" Version="10.0.12" />
+  </ItemGroup>
 </Project>
