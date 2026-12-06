@@ -17,8 +17,9 @@ public interface IBuyOrderStore
 public static class BuyOrders
 {
     public const decimal MaxPositionQuantity = 99_999_999_999_999.999999m;
-    public static bool IsSupportedSymbol(string? symbol) =>
-        symbol is "AAPL" or "NVDA" or "MSFT" or "VOO" or "AMZN";
+    public static IReadOnlyList<string> Symbols { get; } = Array.AsReadOnly(["AAPL", "NVDA", "MSFT", "VOO", "AMZN"]);
+
+    public static bool IsSupportedSymbol(string? symbol) => Symbols.Contains(symbol, StringComparer.Ordinal);
 
     public static bool IsValidQuantity(decimal quantity) =>
         quantity > 0 && quantity <= MaxPositionQuantity && decimal.Round(quantity, 6) == quantity;

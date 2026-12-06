@@ -84,6 +84,14 @@ function App() {
     }
   }
 
+  async function syncAccount() {
+    try {
+      setAccount(await loadAccount())
+    } catch {
+      // Keep the latest known balance when a background refresh fails.
+    }
+  }
+
   async function refresh() {
     setBusy(true)
     setError('')
@@ -146,7 +154,7 @@ function App() {
             </p>
           )}
         </section>
-        <OrderPanel headers={demoHeaders} canTrade={Boolean(account)} onChanged={refresh} />
+        <OrderPanel headers={demoHeaders} canTrade={Boolean(account)} onChanged={syncAccount} />
       </main>
     </div>
   )

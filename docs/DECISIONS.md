@@ -32,3 +32,15 @@ No Linux, passaram o restore, o build e 14 testes (12 unitários e 2 de integra�
 A auditoria MongoDB, o consumo dos eventos de status pela API e as cotações em tempo real continuam pendentes.
 
 O build .NET, os 18 testes (14 unitários e 4 de integração) e o build do frontend passaram. No teste com MySQL 8.4.7 e RabbitMQ 4.0.5, uma compra de 0,75 AAPL foi executada com reserva de US$ 150. O mesmo evento foi entregue novamente sem alterar o saldo ou a posição. Uma mensagem JSON inválida foi encaminhada à DLQ.
+
+## Painel em tempo real e auditoria
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-06 | Atualização do painel | Consumir status do RabbitMQ na API e encaminhá-lo ao grupo demo do SignalR. Reconsultar o estado por REST no evento e na reconexão. | O painel recupera eventos que passaram durante desconexões e usa os saldos e ordens persistidos. |
+| 2026-12-06 | Cotações simuladas | Publicar cotações a cada três segundos em uma fila limitada com expiração. | Entrega snapshots recentes sem acumular cotações antigas em uma interrupção. |
+| 2026-12-06 | Auditoria | Consumir os eventos de ordem no Worker em uma fila durável separada. Usar o MessageId como chave no MongoDB. | Permite retomar a gravação da linha do tempo e ignorar reentregas sem repetir a execução financeira. Eventos anteriores à auditoria são enviados apenas à fila de auditoria. |
+
+O provedor externo de cotações e a orquestração completa por Docker Compose continuam pendentes.
+
+Passaram o build .NET, 21 testes (14 unitários e 7 de integração) e o build do frontend. No teste de ponta a ponta com MySQL 8.4.7, MongoDB 7.0.26 e RabbitMQ 4.0.5, a cotação e o novo status chegaram pelo WebSocket do Vite. Uma ordem criada antes da migração recuperou os dois registros de auditoria sem repetir sua execução.
