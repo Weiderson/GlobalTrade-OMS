@@ -2,7 +2,7 @@
 Mini-sistema de negociação de ações internacionais e câmbio, projetado para demonstrar domínio em arquitetura distribuída, sistemas financeiros assíncronos, resiliência e mensageria.
 
 ## 1. Stack tecnológica obrigatória
-* **Back-end:** .NET 9 (C#), ASP.NET Core Web API, Worker Service (BackgroundService), SignalR, Entity Framework Core (MySQL), MongoDB.Driver, RabbitMQ.Client, Microsoft.Extensions.Resilience (Polly v8), xUnit.
+* **Back-end:** .NET 10 (C#), ASP.NET Core Web API, Worker Service (BackgroundService), SignalR, Entity Framework Core 10 (MySQL), MongoDB.Driver, RabbitMQ.Client, Microsoft.Extensions.Resilience (Polly v8), xUnit.
 * **Front-end:** React 18+, TypeScript, Vite, Tailwind CSS, Lucide React, `@microsoft/signalr`.
 * **Infraestrutura:** Docker e Docker Compose orquestrando toda a stack (MySQL, MongoDB, RabbitMQ, API, Worker, frontend).
 
