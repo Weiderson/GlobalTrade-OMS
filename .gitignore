@@ -1,0 +1,11 @@
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+TestResults/
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
