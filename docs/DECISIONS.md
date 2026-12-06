@@ -44,3 +44,13 @@ O build .NET, os 18 testes (14 unitários e 4 de integração) e o build do fron
 O provedor externo de cotações e a orquestração completa por Docker Compose continuam pendentes.
 
 Passaram o build .NET, 21 testes (14 unitários e 7 de integração) e o build do frontend. No teste de ponta a ponta com MySQL 8.4.7, MongoDB 7.0.26 e RabbitMQ 4.0.5, a cotação e o novo status chegaram pelo WebSocket do Vite. Uma ordem criada antes da migração recuperou os dois registros de auditoria sem repetir sua execução.
+
+## Docker Compose e cotações externas
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-06 | Execução local | Criar imagens multi-stage para API, Worker e frontend. Usar Nginx como proxy de mesma origem e aguardar os serviços saudáveis antes do startup. | A stack usa um comando e mantém os endpoints REST e SignalR sob a mesma origem. |
+| 2026-12-06 | Cotações externas | Usar a Finnhub com token em cabeçalho e timeout Polly de dois segundos. Manter o simulador como padrão e como fallback. | A demo funciona sem credenciais, inclusive diante de cotações incompletas ou de indisponibilidade externa. |
+| 2026-12-06 | Limite de requisições | Reutilizar a cotação por ativo e por processo por 15 segundos. | Permite publicar no painel a cada três segundos sem consultar o provedor externo a cada atualização visual. |
+
+Passaram o restore, os builds, o publish da API e do Worker em Release e os 31 testes (24 unitários e 7 de integração). Os testes do provedor usam respostas HTTP controladas, sem uma credencial externa. A configuração do Compose validou os seis serviços. O roteiro do job Compose passou com processos locais, incluindo Nginx, upgrade WebSocket, execução de ordem, saldo e auditoria. A execução dos contêineres fica para o GitHub Actions, pois o workspace não permite acesso ao socket do Docker.

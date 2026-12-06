@@ -32,6 +32,8 @@ internal static class BuyOrderEndpoints
         }
 
         var quote = await market.GetQuoteAsync(request.Symbol, cancellationToken);
+        if (quote.PriceUsd > DemoAccount.MaxBalance / request.Quantity) return InvalidQuantity();
+
         var amount = BuyOrders.CalculateReservation(request.Quantity, quote.PriceUsd);
         if (amount == 0 || amount > DemoAccount.MaxBalance) return InvalidQuantity();
 

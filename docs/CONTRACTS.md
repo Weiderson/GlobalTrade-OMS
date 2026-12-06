@@ -34,7 +34,7 @@ Nos POSTs envie também `Content-Type: application/json`. Os erros de negócio u
 | `OrderResponse` | `id`, `symbol`, `quantity`, `unitPriceUsd`, `reservedUsd`, `status`, `createdAt` |
 | `OrderAuditEntryResponse` | `messageId`, `status`, `occurredAt`, `reason` (string ou null) |
 
-O câmbio usa a taxa simulada fixa de 0,20 USD por BRL. O cálculo aplica `amountBrl × usdPerBrl × (1 − 0.005)`, arredondando o resultado final a duas casas decimais com pontos médios para longe de zero. Por exemplo, BRL 1000 à taxa 0,20 resulta em USD 199. O valor solicitado deve ser positivo, ter no máximo duas casas decimais, caber no saldo de até 9.999.999.999.999.999,99 BRL e render pelo menos USD 0,01. As ordens aceitam apenas compras de quantidade positiva com até seis casas decimais para AAPL, NVDA, MSFT, VOO e AMZN. O backend usa preços simulados e arredonda a reserva a centavos de dólar com pontos médios para longe de zero. Uma ordem deve reservar pelo menos USD 0,01. A cotação aplicada fica registrada na ordem.
+O câmbio usa a taxa simulada fixa de 0,20 USD por BRL. O cálculo aplica `amountBrl × usdPerBrl × (1 − 0.005)`, arredondando o resultado final a duas casas decimais com pontos médios para longe de zero. Por exemplo, BRL 1000 à taxa 0,20 resulta em USD 199. O valor solicitado deve ser positivo, ter no máximo duas casas decimais, caber no saldo de até 9.999.999.999.999.999,99 BRL e render pelo menos USD 0,01. As ordens aceitam apenas compras de quantidade positiva com até seis casas decimais para AAPL, NVDA, MSFT, VOO e AMZN. O backend usa a cotação selecionada pelo provedor de mercado e arredonda a reserva a centavos de dólar com pontos médios para longe de zero. Uma ordem deve reservar pelo menos USD 0,01. A cotação aplicada fica registrada na ordem.
 
 ## SignalR
 
@@ -45,9 +45,9 @@ Eventos servidor → cliente em `/hubs/market`:
 | `MarketQuoteUpdated` | `{ symbol, priceUsd, quotedAt, isSimulated }` |
 | `OrderStatusChanged` | `{ messageId, orderId, status, occurredAt, reason }` |
 
-`isSimulated` é booleano e controla a indicação “Modo simulado” ou “Tempo real”. O Worker publica os preços simulados disponíveis a cada 3 segundos. Ao conectar ou reconectar, o painel consulta as ordens e o saldo por REST. Uma notificação de status também dispara essa consulta, pois as notificações podem ser duplicadas ou perdidas durante uma desconexão.
+`isSimulated` é booleano e controla a indicação “Modo simulado” ou “Tempo real”. O Worker publica as cotações disponíveis a cada 3 segundos, com a origem e o horário da cotação. Ao conectar ou reconectar, o painel consulta as ordens e o saldo por REST. Uma notificação de status também dispara essa consulta, pois as notificações podem ser duplicadas ou perdidas durante uma desconexão.
 
-O modo atual usa preços simulados. Quando for implementado o modo externo, `MarketData:UseExternalApi=true` deverá habilitar o provedor externo com timeout de 2 segundos e retorno ao simulador em caso de falha transitória ou timeout. Preserve o cancelamento solicitado pelo chamador.
+Por padrão, as cotações são simuladas. Com `MarketData:UseExternalApi=true`, a API e o Worker consultam a Finnhub com timeout de 2 segundos por consulta. Falha HTTP, resposta inválida, falta de token ou timeout acionam o simulador. O cancelamento solicitado pelo chamador é propagado. Cada processo reutiliza por 15 segundos a cotação externa ou o resultado do fallback obtido por ativo.
 
 ## RabbitMQ
 
@@ -78,4 +78,4 @@ Para eventos de ordem, o identificador AMQP `MessageId` deve repetir o UUID do c
 - O Worker publica a mudança de status por meio do RabbitMQ. A API consome e encaminha ao Hub. Grave o evento de status na outbox de forma atômica com a transição para impedir perda da notificação.
 - Use retry exponencial com Polly para falhas transitórias, com até três novas tentativas por mensagem antes da DLQ da fila de origem. Um erro de negócio definitivo encerra a ordem como `Rejected`. Se uma falha de infraestrutura esgotar o retry, a DLQ precisa permitir reprocessar a ordem pendente ou rejeitá-la com liberação auditada do saldo.
 
-Ordens, posições, outbox e registro de mensagens processadas são persistidos no MySQL. O Worker publica a outbox, executa as ordens simuladas e publica a mudança de status. Uma posição fora do limite de precisão causa rejeição com devolução da reserva. O fallback para cotações externas e o Docker Compose da stack completa permanecem pendentes. O relay SignalR usa uma única instância da API. Uma implantação com várias instâncias deve distribuir as mensagens SignalR entre elas.
+Ordens, posições, outbox e registro de mensagens processadas são persistidos no MySQL. O Worker publica a outbox, executa as ordens simuladas e publica a mudança de status. Uma posição fora do limite de precisão causa rejeição com devolução da reserva. O Compose inicia a stack completa para desenvolvimento local. O relay SignalR usa uma única instância da API. Uma implantação com várias instâncias deve distribuir as mensagens SignalR entre elas.
