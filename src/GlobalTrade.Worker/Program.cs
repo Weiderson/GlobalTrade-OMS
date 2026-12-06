@@ -1,4 +1,3 @@
-using GlobalTrade.Domain;
 using GlobalTrade.Infrastructure;
 using GlobalTrade.Worker;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +10,11 @@ var mysql = builder.Configuration.GetConnectionString("MySql") ??
 var rabbit = builder.Configuration.GetConnectionString("RabbitMq") ??
     throw new InvalidOperationException("Configure a variável ConnectionStrings__RabbitMq.");
 
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddGlobalTradeMarketData(builder.Configuration);
 builder.Services.AddDbContext<GlobalTradeDbContext>(options => options.UseMySQL(mysql));
 builder.Services.AddScoped<MySqlOrderExecution>();
 builder.Services.AddSingleton(new ConnectionFactory { Uri = new Uri(rabbit), AutomaticRecoveryEnabled = false });
 builder.Services.AddHostedService<OrderWorker>();
-builder.Services.AddSingleton<IMarketDataProvider, SimulatedMarketDataProvider>();
 builder.Services.AddHostedService<MarketQuotesWorker>();
 
 if (builder.Configuration.GetConnectionString("MongoDb") is { Length: > 0 } mongo)

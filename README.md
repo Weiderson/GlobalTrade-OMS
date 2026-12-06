@@ -2,7 +2,33 @@
 
 Base de um sistema de demonstração para negociação de ativos internacionais e câmbio de BRL para USD. O painel consulta a conta Investidor Demo e realiza câmbio simulado de BRL para USD e envia ordens de compra fracionadas, atualiza status e cotações via SignalR e consulta o histórico no MongoDB. A API cria a tabela e inicializa os saldos na primeira execução com MySQL. Os fluxos de negociação previstos estão em [Contratos](docs/CONTRACTS.md).
 
-## Pré-requisitos
+## Subir a aplicação completa no Windows
+
+Com o Docker Desktop em execução e usando contêineres Linux, abra o PowerShell na raiz do projeto:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build --wait
+```
+
+Abra o [painel](http://localhost:5173) ou a [API no Swagger](http://localhost:8080/swagger). O Compose também inicia o Worker, o MySQL, o MongoDB e o RabbitMQ. A API aplica as migrações e cria a conta demo na primeira inicialização.
+
+Para parar os serviços e preservar os dados, use `docker compose down`. Os volumes mantêm as contas, ordens, auditoria e filas entre execuções. Se alguma porta estiver ocupada, altere a porta publicada correspondente no `.env`. Os contêineres continuam usando as portas internas do Compose.
+
+### Habilitar cotações externas
+
+O modo inicial usa preços simulados e funciona sem cadastro externo. Para consultar a [Finnhub](https://finnhub.io/docs/api), edite o `.env` local:
+
+```dotenv
+MarketData__UseExternalApi=true
+MarketData__ApiKey=seu_token_finnhub
+```
+
+Execute `docker compose up -d api worker` para aplicar a configuração. A consulta externa tem limite de dois segundos. Timeout, falha HTTP, cotação inválida ou falta de token ativam o simulador. O painel identifica a fonte de cada cotação. A API e o Worker reutilizam a última cotação ou resultado do fallback por 15 segundos, separadamente por ativo e por processo. A última cotação externa pode refletir o pregão mais recente fora do horário de negociação.
+
+Para execução fora do Compose, configure as mesmas chaves como variáveis do ambiente da API e do Worker ou use `MarketData:UseExternalApi` no `appsettings.json`. Mantenha o token no ambiente local.
+
+## Pré-requisitos para desenvolvimento sem Compose
 
 - Git, SDK .NET 10 e Node.js 20 com npm.
 - MySQL 8.4 com InnoDB, RabbitMQ 4 para executar as ordens e MongoDB 7 ou 8 para a auditoria. Use instâncias locais ou Docker.
@@ -98,4 +124,4 @@ Em terminais PowerShell separados na raiz do clone:
 | RabbitMQ | 5672 | Local, com o comando acima |
 | Painel RabbitMQ | 15672 | Local, com o comando acima |
 
-O arquivo `.env.example` documenta os nomes das variáveis e usa valores de exemplo. As aplicações .NET leem variáveis do ambiente do processo. O Vite encaminha `/api` e `/hubs` para a API local na porta 8080. Em uma implantação com o build estático, sirva o frontend, `/api` e `/hubs` sob a mesma origem e preserve o upgrade WebSocket. A configuração de Docker Compose para a stack completa será entregue junto às integrações.
+O arquivo `.env.example` documenta os nomes das variáveis e usa valores de exemplo. As aplicações .NET leem variáveis do ambiente do processo. O Vite encaminha `/api` e `/hubs` para a API local na porta 8080. Em uma implantação com o build estático, sirva o frontend, `/api` e `/hubs` sob a mesma origem e preserve o upgrade WebSocket. No Compose, o Nginx serve o build e encaminha essas rotas à API, incluindo o upgrade WebSocket.

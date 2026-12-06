@@ -37,7 +37,8 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
   const connected = useMarketUpdates(
     (quote) => setQuotes((current) => {
       const previous = current[quote.symbol]
-      if (previous && Date.parse(previous.quotedAt) > Date.parse(quote.quotedAt)) return current
+      if (previous?.isSimulated === quote.isSimulated &&
+          Date.parse(previous.quotedAt) > Date.parse(quote.quotedAt)) return current
       return { ...current, [quote.symbol]: quote }
     }),
     () => void syncOrders(),

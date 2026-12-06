@@ -58,3 +58,70 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Iniciar os serviços
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 180
+      - name: Verificar o fluxo de uma ordem
+        run: |
+          python - <<'PY'
+          import base64
+          import http.client
+          import json
+          import os
+          import time
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          origin = "http://127.0.0.1:5173"
+          headers = {"X-Demo-Account": "demo", "Content-Type": "application/json"}
+
+          def request(path, data=None):
+              payload = json.dumps(data).encode() if data is not None else None
+              with urlopen(Request(origin + path, data=payload, headers=headers), timeout=5) as response:
+                  return response.status, response.read()
+
+          status, html = request("/")
+          assert status == 200 and b"GlobalTrade OMS" in html
+
+          _, body = request("/hubs/market/negotiate?demoAccount=demo&negotiateVersion=1", {})
+          token = json.loads(body)["connectionToken"]
+          connection = http.client.HTTPConnection("127.0.0.1", 5173, timeout=5)
+          query = urlencode({"demoAccount": "demo", "id": token})
+          connection.request("GET", "/hubs/market?" + query, headers={
+              "Connection": "Upgrade", "Upgrade": "websocket",
+              "Sec-WebSocket-Key": base64.b64encode(os.urandom(16)).decode(),
+              "Sec-WebSocket-Version": "13",
+          })
+          assert connection.getresponse().status == 101
+          connection.close()
+
+          status, body = request("/api/orders", {"symbol": "AAPL", "quantity": 0.5})
+          assert status == 202
+          order = json.loads(body)
+          assert order["status"] == "Pending" and order["reservedUsd"] == 100
+          for _ in range(35):
+              _, body = request("/api/orders/" + order["id"] + "/audit")
+              if [entry["status"] for entry in json.loads(body)] == ["Pending", "Executed"]:
+                  break
+              time.sleep(1)
+          else:
+              raise RuntimeError("A auditoria não registrou a execução da ordem.")
+
+          _, body = request("/api/account")
+          account = json.loads(body)
+          assert account["usdAvailable"] == 400 and account["usdReserved"] == 0
+          PY
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Remover serviços do teste
+        if: always()
+        run: docker compose down --volumes

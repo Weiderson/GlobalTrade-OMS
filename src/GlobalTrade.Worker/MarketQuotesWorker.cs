@@ -22,9 +22,10 @@ public sealed class MarketQuotesWorker(
 
                 do
                 {
-                    foreach (var symbol in BuyOrders.Symbols)
+                    var quotes = await Task.WhenAll(BuyOrders.Symbols.Select(
+                        symbol => market.GetQuoteAsync(symbol, stoppingToken)));
+                    foreach (var quote in quotes)
                     {
-                        var quote = await market.GetQuoteAsync(symbol, stoppingToken);
                         await channel.BasicPublishAsync(OrderMessaging.QuotesExchange, OrderMessaging.QuotesKey,
                             mandatory: false, body: JsonSerializer.SerializeToUtf8Bytes(quote, OrderMessaging.Json),
                             cancellationToken: stoppingToken);
