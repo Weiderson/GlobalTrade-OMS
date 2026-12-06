@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GlobalTrade.Domain/GlobalTrade.Domain.csproj" />
+    <Project Path="src/GlobalTrade.Application/GlobalTrade.Application.csproj" />
+    <Project Path="src/GlobalTrade.Infrastructure/GlobalTrade.Infrastructure.csproj" />
+    <Project Path="src/GlobalTrade.Api/GlobalTrade.Api.csproj" />
+    <Project Path="src/GlobalTrade.Worker/GlobalTrade.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GlobalTrade.UnitTests/GlobalTrade.UnitTests.csproj" />
+  </Folder>
+</Solution>
