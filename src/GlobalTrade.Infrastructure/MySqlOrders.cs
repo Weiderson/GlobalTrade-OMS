@@ -17,7 +17,9 @@ public sealed class MySqlOrders(GlobalTradeDbContext db) : IBuyOrderStore, IOrde
 
     public async Task<bool> TryCreateAsync(Order order, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var reserved = await db.Accounts.Where(account => account.Id == order.AccountId &&
                 account.UsdAvailable >= order.ReservedUsd &&
                 account.UsdReserved <= DemoAccount.MaxBalance - order.ReservedUsd)
@@ -34,7 +36,7 @@ public sealed class MySqlOrders(GlobalTradeDbContext db) : IBuyOrderStore, IOrde
         db.OutboxMessages.Add(new OutboxMessage(message.MessageId, order.Id, OrderMessaging.CreatedKey,
             JsonSerializer.Serialize(message, OrderMessaging.Json), order.CreatedAt.UtcDateTime, null));
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return true;
     }
 }

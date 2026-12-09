@@ -11,6 +11,7 @@ public sealed class GlobalTradeDbContext(DbContextOptions<GlobalTradeDbContext> 
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
+    public DbSet<RequestReceipt> RequestReceipts => Set<RequestReceipt>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -59,5 +60,12 @@ public sealed class GlobalTradeDbContext(DbContextOptions<GlobalTradeDbContext> 
         processed.HasKey(entry => entry.Id);
         processed.Property(entry => entry.Id).HasConversion<string>().HasMaxLength(36);
         processed.Property(entry => entry.OrderId).HasConversion<string>().HasMaxLength(36);
+
+        var receipt = builder.Entity<RequestReceipt>();
+        receipt.HasKey(entry => new { entry.AccountId, entry.Operation, entry.RequestKey });
+        receipt.Property(entry => entry.AccountId).HasConversion<string>().HasMaxLength(36);
+        receipt.Property(entry => entry.Operation).HasMaxLength(16);
+        receipt.Property(entry => entry.RequestKey).HasConversion<string>().HasMaxLength(36);
+        receipt.Property(entry => entry.Fingerprint).HasMaxLength(64);
     }
 }

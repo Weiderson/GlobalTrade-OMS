@@ -1,4 +1,5 @@
 using GlobalTrade.Domain;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 
@@ -16,6 +17,10 @@ public sealed class MongoOrderAuditRepository : IOrderAuditRepository
         settings.ServerSelectionTimeout = TimeSpan.FromSeconds(3);
         entries = new MongoClient(settings).GetDatabase(database).GetCollection<AuditDocument>("order_audit");
     }
+
+    internal Task PingAsync(CancellationToken cancellationToken) =>
+        entries.Database.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1),
+            cancellationToken: cancellationToken);
 
     public async Task RecordAsync(OrderAuditLog entry, CancellationToken token)
     {

@@ -89,7 +89,7 @@ jobs:
                   return response.status, response.read()
 
           status, html = request("/")
-          assert status == 200 and b"GlobalTrade OMS" in html
+          assert status == 200 and b"GlobalTrade-OMS" in html
 
           _, body = request("/hubs/market/negotiate?demoAccount=demo&negotiateVersion=1", {})
           token = json.loads(body)["connectionToken"]

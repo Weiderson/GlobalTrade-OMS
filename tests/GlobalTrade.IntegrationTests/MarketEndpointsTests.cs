@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using GlobalTrade.Application;
 using GlobalTrade.Domain;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +13,27 @@ namespace GlobalTrade.IntegrationTests;
 
 public sealed partial class DemoAccountTests
 {
+    [Fact]
+    public async Task HealthReportsPartialOutagesWithoutFailingLiveness()
+    {
+        using var withUnavailableDependencies = app.WithWebHostBuilder(host =>
+        {
+            host.UseSetting("ConnectionStrings:RabbitMq", "amqp://guest:guest@127.0.0.1:1/");
+            host.UseSetting("ConnectionStrings:MongoDb", "mongodb://127.0.0.1:1/globaltrade_audit_tests");
+        });
+        using var client = withUnavailableDependencies.CreateClient();
+        using var liveness = await client.GetAsync("/health/live");
+        Assert.Equal(HttpStatusCode.OK, liveness.StatusCode);
+        using var readiness = await client.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, readiness.StatusCode);
+        var report = await readiness.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Degraded", report.GetProperty("status").GetString());
+        var dependencies = report.GetProperty("dependencies");
+        Assert.Equal("Healthy", dependencies.GetProperty("mysql").GetString());
+        Assert.Equal("Degraded", dependencies.GetProperty("mongodb").GetString());
+        Assert.Equal("Degraded", dependencies.GetProperty("rabbitmq").GetString());
+    }
+
     [Fact]
     public async Task SignalRNegotiationRequiresExactlyOneDemoIdentity()
     {

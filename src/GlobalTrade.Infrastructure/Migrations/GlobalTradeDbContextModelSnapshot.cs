@@ -180,6 +180,33 @@ namespace GlobalTrade.Infrastructure.Migrations
                     b.ToTable("ProcessedMessages");
                 });
 
+            modelBuilder.Entity("GlobalTrade.Infrastructure.RequestReceipt", b =>
+                {
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("Operation")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("RequestKey")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("ResponseJson")
+                        .HasColumnType("longtext");
+
+                    b.HasKey("AccountId", "Operation", "RequestKey");
+
+                    b.ToTable("RequestReceipts");
+                });
+
             modelBuilder.Entity("GlobalTrade.Domain.Order", b =>
                 {
                     b.HasOne("GlobalTrade.Domain.Account", null)

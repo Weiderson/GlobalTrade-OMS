@@ -13,6 +13,8 @@ public static class RabbitTopology
 
         await BindOrderQueueAsync(channel, OrderMessaging.ExecutionQueue, OrderMessaging.ExecutionFailedKey,
             [OrderMessaging.CreatedKey], token);
+        await channel.QueueDeclareAsync(OrderMessaging.ExecutionQuarantineQueue, durable: true, exclusive: false,
+            autoDelete: false, cancellationToken: token);
         await BindOrderQueueAsync(channel, OrderMessaging.StatusQueue, OrderMessaging.StatusFailedKey,
             [OrderMessaging.StatusKey], token);
         await BindOrderQueueAsync(channel, OrderMessaging.AuditQueue, OrderMessaging.AuditFailedKey,

@@ -12,7 +12,7 @@ public sealed record ExchangeRequest(decimal AmountBrl);
 public sealed record ExchangeResponse(
     decimal AmountBrl, decimal UsdPerBrl, decimal SpreadRate, decimal AmountUsd);
 
-public sealed record CreateOrderRequest([Required] string Symbol, decimal Quantity);
+public sealed record CreateOrderRequest([Required(ErrorMessage = "Informe o ativo.")] string Symbol, decimal Quantity);
 
 public sealed record OrderResponse(
     Guid Id,

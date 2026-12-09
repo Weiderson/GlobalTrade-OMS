@@ -10,6 +10,8 @@ public static class OrderMessaging
     public const string CreatedKey = "order.created";
     public const string StatusKey = "order.status.changed";
     public const string ExecutionQueue = "globaltrade.orders.execute";
+    public const string ExecutionDeadLetterQueue = ExecutionQueue + ".dlq";
+    public const string ExecutionQuarantineQueue = ExecutionQueue + ".quarantine";
     public const string StatusQueue = "globaltrade.orders.status";
     public const string ExecutionFailedKey = "order.execution.failed";
     public const string StatusFailedKey = "order.status.failed";

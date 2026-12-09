@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { OrderAuditDialog, orderStatusLabels, type OrderStatus } from './OrderAuditDialog'
+import { clearRequestKey, getRequestKey } from './requestKeys'
 import { useMarketUpdates, type MarketQuote } from './useMarketUpdates'
 
 type Order = {
@@ -12,11 +13,14 @@ type Order = {
 
 const symbols = ['AAPL', 'NVDA', 'MSFT', 'VOO', 'AMZN']
 const usd = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' })
+const quoteTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' })
+const ordersPath = '/api/orders'
+const quoteMaxAgeMs = 60_000
 
 type Props = { headers: Record<string, string>; canTrade: boolean; onChanged: () => Promise<void> }
 
 async function loadOrders(headers: Props['headers'], signal?: AbortSignal): Promise<Order[]> {
-  const response = await fetch('/api/orders', { headers, signal })
+  const response = await fetch(ordersPath, { headers, signal })
   if (!response.ok) throw new Error()
   return response.json()
 }
@@ -30,8 +34,11 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
   const [latest, setLatest] = useState('')
   const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({})
   const [auditId, setAuditId] = useState<string>()
+  const [now, setNow] = useState(Date.now)
   const pendingList = useRef<AbortController>(null)
   const selectedQuote = quotes[symbol]
+  const quotedAt = selectedQuote && Date.parse(selectedQuote.quotedAt)
+  const quoteIsStale = quotedAt !== undefined && now - quotedAt >= quoteMaxAgeMs
   const auditedOrder = orders.find((entry) => entry.id === auditId)
 
   const connected = useMarketUpdates(
@@ -65,6 +72,11 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
   const loadInitialOrders = useEffectEvent(() => void syncOrders())
 
   useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
     loadInitialOrders()
     return () => pendingList.current?.abort()
   }, [headers])
@@ -93,13 +105,15 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
     }
 
     setBusy(true)
+    const body = JSON.stringify({ symbol, quantity: Number(quantity.trim().replace(',', '.')) })
     try {
-      const response = await fetch('/api/orders', {
+      const response = await fetch(ordersPath, {
         method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ symbol, quantity: Number(quantity.trim().replace(',', '.')) }),
+        headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': getRequestKey(ordersPath, body) },
+        body,
       })
 
+      if (response.status === 400 || response.status === 409) clearRequestKey(ordersPath, body)
       if (response.status === 409) {
         setError('Saldo em dólares insuficiente para reservar a ordem.')
         return
@@ -111,6 +125,7 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
       if (response.status !== 202) throw new Error()
 
       const created: Order = await response.json()
+      clearRequestKey(ordersPath, body)
       setOrders((current) => current.some((order) => order.id === created.id && order.status !== 'Pending')
         ? current
         : [created, ...current.filter((order) => order.id !== created.id)])
@@ -118,7 +133,7 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
       setLatest('Ordem recebida.')
       await syncOrders()
     } catch {
-      setError('Não foi possível confirmar a ordem. Atualize a lista antes de tentar novamente.')
+      setError('Não foi possível confirmar a ordem. Tente novamente com os mesmos dados.')
     } finally {
       setBusy(false)
     }
@@ -130,11 +145,16 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
       <p className="mt-1 text-sm text-slate-300">O saldo é reservado ao enviar a ordem.</p>
       <p role="status" className="mt-2 text-sm text-slate-300">
         {connected ? 'Atualização automática conectada' : 'Atualização automática indisponível'}
-        {connected && selectedQuote && (
-          <> · {selectedQuote.symbol} {usd.format(selectedQuote.priceUsd)} · {selectedQuote.isSimulated ? 'Modo simulado' : 'Tempo real'}</>
-        )}
       </p>
-      <form onSubmit={submit} className="mt-5 flex flex-wrap items-end gap-3">
+      {selectedQuote && (
+        <p className="mt-1 text-sm text-slate-300">
+          {selectedQuote.symbol} {usd.format(selectedQuote.priceUsd)} · {' '}
+          {selectedQuote.isSimulated ? 'Modo simulado' : connected && !quoteIsStale ? 'Tempo real' : 'Fonte externa'} · {' '}
+          <time dateTime={selectedQuote.quotedAt}>{quoteTime.format(new Date(selectedQuote.quotedAt))}</time>
+          {quoteIsStale && <span className="text-amber-300"> · Cotação desatualizada</span>}
+        </p>
+      )}
+      <form noValidate onSubmit={submit} className="mt-5 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-medium">
           Ativo
           <select value={symbol} onChange={(event) => setSymbol(event.target.value)}

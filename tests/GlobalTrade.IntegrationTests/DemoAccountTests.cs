@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using GlobalTrade.Application;
 using GlobalTrade.Domain;
 using GlobalTrade.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +33,33 @@ public sealed partial class DemoAccountTests : IClassFixture<WebApplicationFacto
     }
 
     [Fact]
+    public async Task FrameworkAndValidationErrorsUseBrazilianPortuguese()
+    {
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+
+        using var malformedBody = new StringContent("{", Encoding.UTF8, "application/json");
+        using var malformed = await client.PostAsync("/api/exchanges", malformedBody);
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        Assert.Equal("application/problem+json", malformed.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("Requisição inválida.", (await malformed.Content.ReadFromJsonAsync<ProblemDetails>())?.Title);
+
+        using var unsupportedBody = new StringContent("10");
+        using var unsupported = await client.PostAsync("/api/exchanges", unsupportedBody);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, unsupported.StatusCode);
+        Assert.Equal("Formato do corpo da requisição não suportado.",
+            (await unsupported.Content.ReadFromJsonAsync<ProblemDetails>())?.Title);
+
+        using var invalid = await client.PostAsJsonAsync("/api/exchanges", new ExchangeRequest(1.001m));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var validation = await invalid.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(validation);
+        Assert.Equal("Valor de câmbio inválido.", validation.Title);
+        Assert.Equal("Informe um valor em BRL com até duas casas decimais que converta em pelo menos USD 0,01.",
+            Assert.Single(validation.Errors["amountBrl"]));
+    }
+
+    [Fact]
     public async Task AccountAndExchangeRequireTheDemoHeader()
     {
         using var client = app.CreateClient();
@@ -55,7 +84,7 @@ public sealed partial class DemoAccountTests : IClassFixture<WebApplicationFacto
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
-            // This database is dedicated to these tests so the flow is repeatable.
+            // Restaura os saldos no banco de testes para repetir o cenário.
             await db.Accounts.Where(account => account.Id == DemoAccount.Id)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(account => account.BrlBalance, 10_000m)
