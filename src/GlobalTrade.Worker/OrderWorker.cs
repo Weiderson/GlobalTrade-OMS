@@ -10,8 +10,9 @@ using RabbitMQ.Client;
 
 namespace GlobalTrade.Worker;
 
-public sealed class OrderWorker(
-    IServiceScopeFactory scopes, ConnectionFactory factory, TimeProvider clock, ILogger<OrderWorker> logger)
+internal sealed class OrderWorker(
+    IServiceScopeFactory scopes, ConnectionFactory factory, TimeProvider clock, ILogger<OrderWorker> logger,
+    OrderWorkerHealthCheck health)
     : BackgroundService
 {
     private static readonly ResiliencePipeline Retry = new ResiliencePipelineBuilder()
@@ -40,6 +41,8 @@ public sealed class OrderWorker(
                 {
                     await PublishPendingAsync(channel, stoppingToken);
                     await BackfillAuditAsync(channel, stoppingToken);
+                    health.IsReady = true;
+                    await RecoverFailedOrderAsync(channel, stoppingToken);
                     var delivery = await channel.BasicGetAsync(OrderMessaging.ExecutionQueue, autoAck: false, stoppingToken);
                     if (delivery is null)
                     {
@@ -56,6 +59,7 @@ public sealed class OrderWorker(
             }
             catch (Exception exception)
             {
+                health.IsReady = false;
                 logger.LogWarning(exception, "Worker indisponível. Tentando conectar novamente.");
                 await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
             }
@@ -158,4 +162,61 @@ public sealed class OrderWorker(
         logger.LogInformation("Evento de ordem processado.");
     }
 
+    private async Task RecoverFailedOrderAsync(IChannel channel, CancellationToken cancellationToken)
+    {
+        var delivery = await channel.BasicGetAsync(OrderMessaging.ExecutionDeadLetterQueue, autoAck: false,
+            cancellationToken);
+        if (delivery is null) return;
+
+        OrderCreated? message = null;
+        if (Guid.TryParse(delivery.BasicProperties.MessageId, out var messageId))
+        {
+            try
+            {
+                await Retry.ExecuteAsync(async token =>
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    var db = scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
+                    var payload = await db.OutboxMessages.Where(entry => entry.Id == messageId &&
+                            entry.RoutingKey == OrderMessaging.CreatedKey)
+                        .Select(entry => entry.Payload).SingleOrDefaultAsync(token);
+                    if (payload is null) return;
+
+                    // A outbox identifica a ordem mesmo quando o corpo recebido na DLQ está corrompido.
+                    message = JsonSerializer.Deserialize<OrderCreated>(payload, OrderMessaging.Json)!;
+                    using var logScope = logger.BeginScope(new Dictionary<string, object>
+                        { ["OrderId"] = message.OrderId, ["MessageId"] = message.MessageId });
+                    await scope.ServiceProvider.GetRequiredService<MySqlOrderExecution>().RejectFailedAsync(message, token);
+                    logger.LogInformation("Recuperação de ordem da fila de falhas concluída.");
+                }, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
+                exception is MySqlException or DbUpdateException or InvalidOperationException or JsonException)
+            {
+                logger.LogError(exception, "Recuperação da ordem {OrderId} pendente. Mensagem {MessageId} voltará ao fim da fila.",
+                    message?.OrderId, messageId);
+                await MoveFailedDeliveryAsync(channel, delivery, OrderMessaging.ExecutionDeadLetterQueue, cancellationToken);
+                return;
+            }
+        }
+
+        if (message is null)
+        {
+            await MoveFailedDeliveryAsync(channel, delivery, OrderMessaging.ExecutionQuarantineQueue, cancellationToken);
+            logger.LogWarning("Evento {MessageId} enviado à quarentena por falta de vínculo com uma ordem.",
+                delivery.BasicProperties.MessageId);
+            return;
+        }
+
+        await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
+    }
+
+    private static async Task MoveFailedDeliveryAsync(IChannel channel, BasicGetResult delivery, string queue,
+        CancellationToken cancellationToken)
+    {
+        var properties = new BasicProperties(delivery.BasicProperties) { Persistent = true, Expiration = null };
+        await channel.BasicPublishAsync(string.Empty, queue, mandatory: true,
+            properties, delivery.Body, cancellationToken);
+        await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
+    }
 }

@@ -1,5 +1,6 @@
 using GlobalTrade.Application;
 using GlobalTrade.Domain;
+using System.Globalization;
 
 namespace GlobalTrade.Api;
 
@@ -47,7 +48,8 @@ internal static class DemoAccountEndpoints
     }
 
     private static async Task<IResult> ExchangeAsync(
-        ExchangeRequest request, DemoExchange service, CancellationToken cancellationToken)
+        ExchangeRequest request, HttpRequest httpRequest, DemoExchange service, IdempotentRequests requests,
+        CancellationToken cancellationToken)
     {
         var exchange = DemoExchange.Quote(request.AmountBrl);
         if (exchange is null)
@@ -55,15 +57,14 @@ internal static class DemoAccountEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["amountBrl"] = ["Informe um valor em BRL com até duas casas decimais que converta em pelo menos USD 0,01."]
-            });
+            }, title: "Valor de câmbio inválido.");
         }
 
-        if (!await service.TryApplyAsync(exchange, cancellationToken))
-        {
-            return Results.Problem(
-                title: "O saldo da conta não permite concluir esta conversão.", statusCode: 409);
-        }
-
-        return Results.Ok(exchange);
+        return await requests.ExecuteAsync<ExchangeResponse>(httpRequest, "exchange",
+            request.AmountBrl.ToString("G29", CultureInfo.InvariantCulture),
+            async () => await service.TryApplyAsync(exchange, cancellationToken)
+                ? Results.Ok(exchange)
+                : Results.Problem(title: "O saldo da conta não permite concluir esta conversão.", statusCode: 409),
+            result => Results.Ok(result), cancellationToken);
     }
 }

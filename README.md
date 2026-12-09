@@ -1,4 +1,4 @@
-# GlobalTrade OMS
+# GlobalTrade-OMS
 
 Base de um sistema de demonstração para negociação de ativos internacionais e câmbio de BRL para USD. O painel consulta a conta Investidor Demo e realiza câmbio simulado de BRL para USD e envia ordens de compra fracionadas, atualiza status e cotações via SignalR e consulta o histórico no MongoDB. A API cria a tabela e inicializa os saldos na primeira execução com MySQL. Os fluxos de negociação previstos estão em [Contratos](docs/CONTRACTS.md).
 
@@ -24,7 +24,7 @@ MarketData__UseExternalApi=true
 MarketData__ApiKey=seu_token_finnhub
 ```
 
-Execute `docker compose up -d api worker` para aplicar a configuração. A consulta externa tem limite de dois segundos. Timeout, falha HTTP, cotação inválida ou falta de token ativam o simulador. O painel identifica a fonte de cada cotação. A API e o Worker reutilizam a última cotação ou resultado do fallback por 15 segundos, separadamente por ativo e por processo. A última cotação externa pode refletir o pregão mais recente fora do horário de negociação.
+Execute `docker compose up -d api worker` para aplicar a configuração. A consulta externa tem limite de dois segundos. Timeout, falha HTTP, cotação inválida ou falta de token ativam o simulador. A API e o Worker reutilizam a última cotação ou resultado do fallback por 15 segundos, separadamente por ativo e por processo. O painel mostra a fonte e o horário do preço e sinaliza cotações com 60 segundos ou mais de idade. Fora do pregão, a última cotação externa pode refletir o fechamento mais recente.
 
 Para execução fora do Compose, configure as mesmas chaves como variáveis do ambiente da API e do Worker ou use `MarketData:UseExternalApi` no `appsettings.json`. Mantenha o token no ambiente local.
 
@@ -112,12 +112,13 @@ Inicie primeiro a API para aplicar as migrações e então inicie o Worker. Uma 
 Em terminais PowerShell separados na raiz do clone:
 
 - API — `dotnet run --project src/GlobalTrade.Api --no-build -- --urls http://localhost:8080`. Acesse [Swagger](http://localhost:8080/swagger) e confira a resposta com `Invoke-WebRequest http://localhost:8080/health`.
-- Worker — `dotnet run --project src/GlobalTrade.Worker --no-build`.
+- Worker — `dotnet run --project src/GlobalTrade.Worker --no-build`. A prontidão responde em `http://localhost:8081/health`. No Compose, a porta fica interna ao contêiner.
 - Frontend — `Set-Location frontend` e `npm.cmd run dev`. Acesse [o painel](http://localhost:5173).
 
 | Serviço | Porta | Disponibilidade nesta etapa |
 | --- | ---: | --- |
 | API | 8080 | Local, com o comando acima |
+| Prontidão do Worker | 8081 | Loopback do processo |
 | Frontend | 5173 | Local, com o comando acima |
 | MySQL | 3306 | Local, com os comandos acima |
 | MongoDB | 27017 | Local, com o comando acima |
@@ -125,3 +126,5 @@ Em terminais PowerShell separados na raiz do clone:
 | Painel RabbitMQ | 15672 | Local, com o comando acima |
 
 O arquivo `.env.example` documenta os nomes das variáveis e usa valores de exemplo. As aplicações .NET leem variáveis do ambiente do processo. O Vite encaminha `/api` e `/hubs` para a API local na porta 8080. Em uma implantação com o build estático, sirva o frontend, `/api` e `/hubs` sob a mesma origem e preserve o upgrade WebSocket. No Compose, o Nginx serve o build e encaminha essas rotas à API, incluindo o upgrade WebSocket.
+
+A API informa a situação do MySQL, do MongoDB e do RabbitMQ configurados em `/health`. Use `/health/live` na API ou no Worker para verificar se o processo responde. Quando uma ordem chega à fila de falhas de execução, o Worker rejeita a ordem pendente e devolve a reserva ao saldo. Mensagens sem vínculo com uma ordem ficam em `globaltrade.orders.execute.quarantine` para inspeção no RabbitMQ.

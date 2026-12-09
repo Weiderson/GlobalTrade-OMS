@@ -13,6 +13,40 @@ namespace GlobalTrade.IntegrationTests;
 public sealed partial class DemoAccountTests
 {
     [Fact]
+    public async Task RepeatedDeadLetterRecoveryReleasesTheReservationAndRecordsOneRejection()
+    {
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
+        await db.Accounts.Where(account => account.Id == DemoAccount.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(account => account.UsdAvailable, 200m)
+                .SetProperty(account => account.UsdReserved, 0m));
+
+        using var accepted = await client.PostAsJsonAsync("/api/orders", new CreateOrderRequest("AAPL", 0.5m));
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var order = Assert.IsType<OrderResponse>(await accepted.Content.ReadFromJsonAsync<OrderResponse>());
+        var original = await db.OutboxMessages.SingleAsync(entry => entry.OrderId == order.Id);
+        var message = Assert.IsType<OrderCreated>(JsonSerializer.Deserialize<OrderCreated>(original.Payload, OrderMessaging.Json));
+        var execution = new MySqlOrderExecution(db, TimeProvider.System);
+        await execution.RejectFailedAsync(message, CancellationToken.None);
+        await execution.RejectFailedAsync(message, CancellationToken.None);
+        await execution.ProcessAsync(message, CancellationToken.None);
+
+        var balance = Assert.IsType<AccountResponse>(await client.GetFromJsonAsync<AccountResponse>("/api/account"));
+        Assert.Equal(200m, balance.UsdAvailable);
+        Assert.Equal(0m, balance.UsdReserved);
+        var updated = await client.GetFromJsonAsync<OrderResponse>($"/api/orders/{order.Id}");
+        Assert.Equal(OrderStatus.Rejected, updated?.Status);
+        var statusEvent = await db.OutboxMessages.SingleAsync(entry => entry.OrderId == order.Id &&
+            entry.RoutingKey == OrderMessaging.StatusKey);
+        var update = Assert.IsType<OrderStatusChanged>(JsonSerializer.Deserialize<OrderStatusChanged>(statusEvent.Payload, OrderMessaging.Json));
+        Assert.Equal(OrderStatus.Rejected, update.Status);
+        Assert.Equal("A execução falhou após as tentativas de processamento.", update.Reason);
+        Assert.Equal(1, await db.ProcessedMessages.CountAsync(entry => entry.Id == message.MessageId));
+    }
+
+    [Fact]
     public async Task OneConcurrentBuyReservesFundsAndRedeliveryExecutesOnlyOnce()
     {
         using var client = app.CreateClient();

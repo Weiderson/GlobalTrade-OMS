@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auditoria técnica · GlobalTrade-OMS</title>
+  <style>
+    :root{color-scheme:light;--ink:#152b3b;--muted:#486271;--navy:#102b3e;--line:#c9d9df;--bg:#eef4f6;--accent:#00566a;--card:#fff;font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink)}
+    .wrap{width:min(calc(100% - 2rem),980px);margin-inline:auto}
+    header{background:var(--navy);color:#f3faff;padding:3rem 0 2.4rem}
+    h1,h2,h3,p{margin:0}
+    h1,h2,h3{line-height:1.18;letter-spacing:-.018em}
+    h1{font-size:clamp(2.45rem,7vw,4.3rem);margin:.35rem 0}
+    h2{font-size:clamp(1.6rem,4vw,2rem);margin-bottom:.6rem}
+    h3{font-size:1.15rem}
+    header p{color:#d3e7f0;max-width:70ch}
+    .project{font-size:.84rem;font-weight:700;color:#9fe0e9;letter-spacing:.05em;text-transform:uppercase}
+    nav{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1.3rem}
+    nav a{color:#e6f8fa;text-decoration:none;border:1px solid #668794;border-radius:8px;padding:.35rem .65rem;font-size:.88rem}
+    nav a:hover{background:#295068}
+    a{color:var(--accent);text-underline-offset:.16em}
+    :focus-visible{outline:3px solid #a55800;outline-offset:3px}
+    main{padding-block:1.3rem 2.3rem}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(1rem,3vw,1.7rem);margin-bottom:1rem}
+    .sub,.meta,.source{color:var(--muted)}
+    .meta,.source{font-size:.88rem}
+    header .meta{color:#b8d3df;margin-top:.65rem}
+    .source{margin-top:.5rem}
+    .source a{display:inline-block;margin-right:.65rem}
+    .connection{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.6rem 1rem;padding:.7rem 0;border-top:1px solid var(--line)}
+    .connection:first-of-type{margin-top:.9rem}
+    .connection p{color:var(--muted)}
+    .finding{padding:1rem 0;border-top:1px solid var(--line)}
+    .finding:first-of-type{margin-top:.85rem}
+    .finding:last-child{padding-bottom:0}
+    .finding p{margin-top:.45rem}
+    .finding-title{display:flex;align-items:baseline;gap:.5rem .75rem;flex-wrap:wrap}
+    .severity{display:inline-block;border-radius:6px;padding:.17rem .42rem;font-size:.77rem;font-weight:700;white-space:nowrap}
+    .high{background:#fbe8e5;color:#962d25}
+    .medium{background:#fff1d5;color:#744909}
+    .deploy{background:#e4eff7;color:#1e5271}
+    code{background:#eaf1f4;border-radius:4px;padding:.1em .23em;font:.89em Consolas,monospace;overflow-wrap:anywhere}
+    ul,ol{padding-left:1.25rem;margin:.7rem 0 0}
+    li+li{margin-top:.3rem}
+    footer{color:var(--muted);font-size:.86rem;padding-block:0 1.2rem}
+    @media(max-width:620px){
+      header{padding:2rem 0 1.5rem}
+      .wrap{width:calc(100% - 1.25rem)}
+      .connection{grid-template-columns:1fr;gap:.15rem}
+    }
+    @media print{
+      body,header{background:white;color:black}
+      header p,header .meta,.project{color:var(--ink)}
+      nav{display:none}
+      .wrap{width:100%}
+      header{padding:.5rem 0 1rem}
+      .finding,.connection{break-inside:avoid}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <p class="project">GlobalTrade-OMS</p>
+      <h1>Auditoria técnica</h1>
+      <p>A demonstração respondeu no ambiente local. Os pontos de maior prioridade são recuperar ordens que vão para a fila de falhas e impedir que uma nova tentativa repita uma compra ou conversão.</p>
+      <p class="meta">9 de dezembro de 2026 · Revisão Git 78c29bb e alterações locais presentes na inspeção</p>
+      <nav aria-label="Seções do relatório">
+        <a href="#ligacoes">Ligações verificadas</a>
+        <a href="#achados">Achados</a>
+        <a href="#escopo">Escopo dos testes</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="ligacoes" class="card" aria-labelledby="titulo-ligacoes">
+      <h2 id="titulo-ligacoes">Ligações verificadas</h2>
+      <div class="connection">
+        <h3>Painel → API → MySQL</h3>
+        <p>O painel, o Swagger e <code>/health</code> responderam com HTTP 200. A API retornou a conta demo e cinco ordens existentes, todas executadas.</p>
+      </div>
+      <div class="connection">
+        <h3>Worker → RabbitMQ → SignalR</h3>
+        <p>O navegador recebeu cotações de AAPL, NVDA, MSFT, VOO e AMZN por WebSocket. Todos os eventos observados indicaram <strong>Modo simulado</strong>.</p>
+      </div>
+      <div class="connection">
+        <h3>API → MongoDB</h3>
+        <p>A auditoria respondeu para as cinco ordens existentes. Cada uma tinha os registros <strong>Pendente</strong> e <strong>Executada</strong>.</p>
+      </div>
+      <div class="connection">
+        <h3>Rodapé → Sobre</h3>
+        <p>A rota e a foto carregaram. O perfil do GitHub abriu. A abertura do LinkedIn ficou sem confirmação. A seção de cotações estava no código, mas não na versão em execução.</p>
+      </div>
+      <div class="connection">
+        <h3>API e Worker → Finnhub</h3>
+        <p>O código implementa a consulta externa e o fallback para o simulador. O <code>.env</code> inspecionado tinha a integração desativada e a chave vazia. A consulta real ficou sem validação.</p>
+      </div>
+    </section>
+
+    <section id="achados" class="card" aria-labelledby="titulo-achados">
+      <h2 id="titulo-achados">Achados por prioridade</h2>
+
+      <article class="finding">
+        <div class="finding-title"><span class="severity high">Alta</span><h3>Ordens na fila de falhas podem manter saldo bloqueado</h3></div>
+        <p>O Worker envia a mensagem à DLQ quando as tentativas terminam. Sem um fluxo operacional para reprocessar ou rejeitar a ordem, ela pode continuar pendente com a reserva em USD.</p>
+        <p><strong>Correção proposta</strong> Implementar recuperação idempotente das ordens da DLQ. Se a ordem for rejeitada, liberar a reserva e registrar o motivo na auditoria.</p>
+        <p class="source"><a href="../src/GlobalTrade.Worker/OrderWorker.cs">OrderWorker.cs · linha 150</a><a href="CONTRACTS.md">CONTRACTS.md · recuperação após DLQ</a></p>
+      </article>
+
+      <article class="finding">
+        <div class="finding-title"><span class="severity high">Alta</span><h3>Repetir um POST pode criar outra compra ou conversão</h3></div>
+        <p>O consumidor registra mensagens processadas, mas os endpoints de compra e câmbio não identificam tentativas repetidas da mesma solicitação. Se a resposta se perder depois de o banco aceitar a operação, um novo envio pode efetuar outra operação.</p>
+        <p><strong>Correção proposta</strong> Persistir uma chave de idempotência por conta e operação, vinculada ao conteúdo da solicitação e ao resultado.</p>
+        <p class="source"><a href="../src/GlobalTrade.Api/BuyOrderEndpoints.cs">BuyOrderEndpoints.cs · linha 40</a><a href="../src/GlobalTrade.Api/DemoAccountEndpoints.cs">DemoAccountEndpoints.cs · linha 50</a></p>
+      </article>
+
+      <article class="finding">
+        <div class="finding-title"><span class="severity medium">Média</span><h3>Uma resposta atrasada pode exibir saldo antigo</h3></div>
+        <p>Reproduzido com respostas controladas no navegador. O painel mostrou USD 519,90 após uma conversão e voltou a USD 500,00 quando uma consulta anterior terminou.</p>
+        <p><strong>Correção proposta</strong> Coordenar as consultas de saldo em um único fluxo e descartar respostas antigas quando houver uma atualização mais recente.</p>
+        <p class="source"><a href="../frontend/src/main.tsx">main.tsx · linhas 80, 90 e 100</a></p>
+      </article>
+
+      <article class="finding">
+        <div class="finding-title"><span class="severity medium">Média</span><h3>O health check cobre só o MySQL</h3></div>
+        <p>A API pode retornar <code>Healthy</code> mesmo com o RabbitMQ ou o MongoDB indisponível. O Worker não tem uma verificação de prontidão própria no Compose.</p>
+        <p><strong>Correção proposta</strong> Expor o estado das dependências necessárias e a prontidão do Worker, distinguindo falhas da API e degradação parcial do sistema.</p>
+        <p class="source"><a href="../src/GlobalTrade.Api/Program.cs">Program.cs · linha 12</a><a href="../compose.yaml">compose.yaml · serviço worker</a></p>
+      </article>
+
+      <article class="finding">
+        <div class="finding-title"><span class="severity medium">Média</span><h3>O selo de cotação omite o horário do preço</h3></div>
+        <p>O backend encaminha o horário da cotação. O painel exibe o preço e a origem, então um preço antigo pode parecer atual sob o selo <strong>Tempo real</strong>.</p>
+        <p><strong>Correção proposta</strong> Mostrar o horário da última cotação e sinalizar dados antigos conforme o comportamento esperado fora do pregão.</p>
+        <p class="source"><a href="../frontend/src/OrderPanel.tsx">OrderPanel.tsx · linha 134</a></p>
+      </article>
+
+      <article class="finding">
+        <div class="finding-title"><span class="severity deploy">Publicação</span><h3>A conta compartilhada é adequada à demonstração local</h3></div>
+        <p>O frontend envia o identificador da conta demo. Se a aplicação for disponibilizada a visitantes que precisam de saldos e ordens separados, será necessário autenticar usuários e isolar os dados por conta.</p>
+        <p class="source"><a href="../src/GlobalTrade.Api/DemoAccountEndpoints.cs">DemoAccountEndpoints.cs · linha 10</a></p>
+      </article>
+    </section>
+
+    <section id="escopo" class="card" aria-labelledby="titulo-escopo">
+      <h2 id="titulo-escopo">Escopo dos testes</h2>
+      <ul>
+        <li>Revisão do código, do Compose e dos contratos. Checagem TypeScript e build do frontend em cópia local.</li>
+        <li>Validação da aplicação em execução por leitura de dados existentes, sem enviar novas ordens ou conversões.</li>
+        <li>Reprodução da concorrência do saldo em navegador controlado. Teste com chave real da Finnhub e nova execução dos testes .NET ficaram fora da validação desta rodada.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="wrap">Repositório avaliado GlobalTrade-OMS · Referência Git <code>78c29bb</code></footer>
+</body>
+</html>

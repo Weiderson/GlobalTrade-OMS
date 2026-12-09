@@ -1,14 +1,17 @@
-# Contratos do GlobalTrade OMS
+# Contratos do GlobalTrade-OMS
 
 ## Interface disponível
 
 | Método e rota | Cabeçalhos e corpo da requisição | Resposta |
 | --- | --- | --- |
-| `GET /health` | Sem cabeçalho específico e sem corpo | `200 text/plain` com `Healthy` se o MySQL estiver acessível, ou `503 text/plain` com `Unhealthy` se a conexão falhar após a inicialização. |
+| `GET /health` | Sem cabeçalho específico e sem corpo | `200 application/json` com `{ status, dependencies }` quando o MySQL responde. O status agregado é `Healthy` ou `Degraded`. `503` com `Unhealthy` quando o MySQL falha. |
+| `GET /health/live` | Sem cabeçalho específico e sem corpo | `200 text/plain` com `Healthy` quando o processo responde ao HTTP. |
 | `GET /swagger/index.html` | Sem cabeçalho específico e sem corpo | `200 text/html` com Swagger UI. |
 | `GET /swagger/v1/swagger.json` | Sem cabeçalho específico e sem corpo | `200 application/json` com o documento OpenAPI da API. |
 
 O Hub SignalR está disponível em `/hubs/market?demoAccount=demo`. A negociação e os transportes exigem exatamente um parâmetro `demoAccount=demo`; ausência, repetição ou outro valor retorna `401`. A API associa a conexão ao grupo da conta demo. O parâmetro serve à identificação da conta de demonstração.
+
+Na API, `dependencies` informa os estados de `mysql` e, quando configurados, `mongodb` e `rabbitmq`. Falhas do MongoDB ou do RabbitMQ retornam `Degraded` e preservam os fluxos que dependem apenas do MySQL. No Worker, `/health` devolve `200 text/plain` com `Healthy` após o início do processamento e enquanto as dependências configuradas respondem, ou `503` com `Unhealthy`. O Compose verifica a prontidão do Worker pelo loopback interno na porta 8081. O Worker também expõe `/health/live`.
 
 ## REST de negócio
 
@@ -25,7 +28,11 @@ Envie `X-Demo-Account: demo` em todas as rotas abaixo. A API deve aceitar exatam
 | `GET /api/orders/{orderId}` | Sem corpo | `200` com `OrderResponse` | `400` para UUID inválido, `404` se a ordem não pertencer à conta ou não existir |
 | `GET /api/orders/{orderId}/audit` | Sem corpo | `200` com lista de `OrderAuditEntryResponse` em ordem cronológica. Use lista vazia enquanto a auditoria estiver pendente. | `400` para UUID inválido, `404` se a ordem não pertencer à conta ou não existir, `503` se a auditoria estiver indisponível |
 
-Nos POSTs envie também `Content-Type: application/json`. Os erros de negócio usam `application/problem+json` com `type`, `title`, `status`, `detail` e `instance`. Use `400` para corpo inválido, `415` para tipo de mídia incompatível, `503` para indisponibilidade temporária e `500` para falha inesperada. Erros de validação podem incluir `errors` por campo.
+Nos POSTs envie também `Content-Type: application/json`. Os erros usam `application/problem+json` com `type`, `title` e `status`. A resposta pode incluir `detail`, `instance` ou `traceId`. Use `400` para corpo inválido, `415` para tipo de mídia incompatível, `503` para indisponibilidade temporária e `500` para falha inesperada. Erros de validação podem incluir `errors` por campo.
+
+Os textos de erro da API são apresentados em português brasileiro. Identifique os erros pelo código HTTP ou pelo campo `type`, pois os títulos e mensagens são voltados à leitura humana.
+
+Nos POSTs de câmbio e ordem, envie opcionalmente um único `Idempotency-Key` com UUID no formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`. Cabeçalho vazio, UUID zerado, formato incorreto ou repetição do cabeçalho retorna `400`. A chave é vinculada à conta e à operação. Uma repetição com os mesmos dados devolve o status, corpo e, na ordem, o `Location` da aceitação original, mesmo após a execução da ordem. Reutilizar a chave com outros dados válidos retorna `409`. A API grava apenas os resultados bem-sucedidos, na mesma transação do débito ou da criação da ordem e sua outbox. Requisições sem chave mantêm o comportamento original. O painel reutiliza a chave após uma resposta inconclusiva, inclusive após recarregar na mesma sessão.
 
 | DTO | Campos |
 | --- | --- |
@@ -49,6 +56,8 @@ Eventos servidor → cliente em `/hubs/market`:
 
 Por padrão, as cotações são simuladas. Com `MarketData:UseExternalApi=true`, a API e o Worker consultam a Finnhub com timeout de 2 segundos por consulta. Falha HTTP, resposta inválida, falta de token ou timeout acionam o simulador. O cancelamento solicitado pelo chamador é propagado. Cada processo reutiliza por 15 segundos a cotação externa ou o resultado do fallback obtido por ativo.
 
+O painel mostra `quotedAt` no horário local do navegador. Ao completar 60 segundos de idade, o preço aparece como “Cotação desatualizada”. Uma cotação externa recebe o rótulo “Tempo real” enquanto a atualização automática está conectada e o preço tem menos de 60 segundos.
+
 ## RabbitMQ
 
 O Worker declara exchanges duráveis do tipo `direct` e filas duráveis, com mensagens JSON persistentes:
@@ -59,7 +68,8 @@ O Worker declara exchanges duráveis do tipo `direct` e filas duráveis, com men
 | `globaltrade.orders` | `order.status.changed` | `globaltrade.orders.status` | API |
 | `globaltrade.orders` | `order.created` e `order.status.changed` | `globaltrade.orders.audit` | Worker |
 | `globaltrade.market` | `market.quote.updated` | `globaltrade.market.quotes` | API |
-| `globaltrade.orders.dlx` | `order.execution.failed` | `globaltrade.orders.execute.dlq` | Operação |
+| `globaltrade.orders.dlx` | `order.execution.failed` | `globaltrade.orders.execute.dlq` | Worker |
+| Exchange padrão | `globaltrade.orders.execute.quarantine` | `globaltrade.orders.execute.quarantine` | Operação |
 | `globaltrade.orders.dlx` | `order.status.failed` | `globaltrade.orders.status.dlq` | Operação |
 | `globaltrade.orders.dlx` | `order.audit.failed` | `globaltrade.orders.audit.dlq` | Operação |
 
@@ -76,6 +86,6 @@ Para eventos de ordem, o identificador AMQP `MessageId` deve repetir o UUID do c
 - O publicador da outbox só marca uma mensagem como enviada após confirmação do RabbitMQ. A entrega pode ocorrer mais de uma vez. Aplique restrição de unicidade em `ProcessedMessages.MessageId` e grave o marcador na mesma transação MySQL que muda a ordem e o saldo. Na execução, consuma a reserva e atualize a posição. Na rejeição definitiva, devolva a reserva ao saldo disponível.
 - O Worker grava `Pending` e o status final no MongoDB com o `MessageId` como chave idempotente. Confirma a entrega da fila de auditoria após gravar o documento. A outbox e a fila durável mantêm o trabalho de auditoria separado da execução financeira. A gravação pode chegar após a atualização no painel. Ao migrar dados antigos, o Worker encaminha eventos de outbox já publicados apenas à fila de auditoria, com confirmação e marcação de envio em `AuditPublishedAt`. Esses eventos não voltam à fila de execução.
 - O Worker publica a mudança de status por meio do RabbitMQ. A API consome e encaminha ao Hub. Grave o evento de status na outbox de forma atômica com a transição para impedir perda da notificação.
-- Use retry exponencial com Polly para falhas transitórias, com até três novas tentativas por mensagem antes da DLQ da fila de origem. Um erro de negócio definitivo encerra a ordem como `Rejected`. Se uma falha de infraestrutura esgotar o retry, a DLQ precisa permitir reprocessar a ordem pendente ou rejeitá-la com liberação auditada do saldo.
+- Use retry exponencial com Polly para falhas transitórias, com até três novas tentativas por mensagem antes da DLQ da fila de origem. Um erro de negócio definitivo encerra a ordem como `Rejected`. Na DLQ de execução, o Worker busca o evento original da outbox pelo `MessageId` AMQP. Para uma ordem pendente, a rejeição, a liberação da reserva, o marcador idempotente e o novo evento de auditoria são gravados juntos. Ordens finalizadas mantêm o resultado. Uma entrega sem evento correspondente vai para a quarentena. Falhas de compensação deixam a mensagem na fila, com registro em log.
 
 Ordens, posições, outbox e registro de mensagens processadas são persistidos no MySQL. O Worker publica a outbox, executa as ordens simuladas e publica a mudança de status. Uma posição fora do limite de precisão causa rejeição com devolução da reserva. O Compose inicia a stack completa para desenvolvimento local. O relay SignalR usa uma única instância da API. Uma implantação com várias instâncias deve distribuir as mensagens SignalR entre elas.

@@ -14,7 +14,7 @@ public sealed class SimulatedMarketDataProvider(TimeProvider clock) : IMarketDat
             "MSFT" => 420m,
             "VOO" => 550m,
             "AMZN" => 195m,
-            _ => throw new ArgumentOutOfRangeException(nameof(symbol))
+            _ => throw new ArgumentOutOfRangeException(nameof(symbol), "Ativo inválido.")
         };
 
         return Task.FromResult(new MarketQuote(symbol, price, clock.GetUtcNow(), true));

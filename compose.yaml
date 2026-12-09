@@ -80,12 +80,19 @@ services:
     build:
       context: .
       dockerfile: src/GlobalTrade.Worker/Dockerfile
-    environment: *backend-environment
+    environment:
+      <<: *backend-environment
+      ASPNETCORE_URLS: http://127.0.0.1:8081
     depends_on:
       api: { condition: service_healthy }
       mysql: { condition: service_healthy }
       mongodb: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   frontend:
     build:

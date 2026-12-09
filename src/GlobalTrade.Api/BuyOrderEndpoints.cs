@@ -1,6 +1,7 @@
 using GlobalTrade.Application;
 using GlobalTrade.Domain;
 using MongoDB.Driver;
+using System.Globalization;
 
 namespace GlobalTrade.Api;
 
@@ -18,19 +19,29 @@ internal static class BuyOrderEndpoints
             .ProducesProblem(404).ProducesProblem(503);
     }
 
-    private static async Task<IResult> CreateAsync(CreateOrderRequest request, IMarketDataProvider market,
-        IBuyOrderStore orders, TimeProvider clock, CancellationToken cancellationToken)
+    private static Task<IResult> CreateAsync(CreateOrderRequest request, HttpRequest httpRequest,
+        IMarketDataProvider market, IBuyOrderStore orders, TimeProvider clock, IdempotentRequests requests,
+        CancellationToken cancellationToken)
     {
         if (!BuyOrders.IsSupportedSymbol(request.Symbol))
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["symbol"] = ["Ativo inválido."] });
+            return Task.FromResult(Results.ValidationProblem(
+                new Dictionary<string, string[]> { ["symbol"] = ["Ativo inválido."] }, title: "Ativo inválido."));
         }
 
         if (!BuyOrders.IsValidQuantity(request.Quantity))
         {
-            return InvalidQuantity();
+            return Task.FromResult(InvalidQuantity());
         }
 
+        var fingerprint = request.Symbol + ":" + request.Quantity.ToString("G29", CultureInfo.InvariantCulture);
+        return requests.ExecuteAsync<OrderResponse>(httpRequest, "buy", fingerprint,
+            () => CreateOrderAsync(request, market, orders, clock, cancellationToken), AcceptOrder, cancellationToken);
+    }
+
+    private static async Task<IResult> CreateOrderAsync(CreateOrderRequest request, IMarketDataProvider market,
+        IBuyOrderStore orders, TimeProvider clock, CancellationToken cancellationToken)
+    {
         var quote = await market.GetQuoteAsync(request.Symbol, cancellationToken);
         if (quote.PriceUsd > DemoAccount.MaxBalance / request.Quantity) return InvalidQuantity();
 
@@ -44,8 +55,10 @@ internal static class BuyOrderEndpoints
             return Results.Problem(title: "O saldo USD disponível não permite criar a ordem.", statusCode: 409);
         }
 
-        return Results.Accepted($"/api/orders/{order.Id}", BuyOrders.ToResponse(order));
+        return AcceptOrder(BuyOrders.ToResponse(order));
     }
+
+    private static IResult AcceptOrder(OrderResponse order) => Results.Accepted($"/api/orders/{order.Id}", order);
 
     private static async Task<IResult> ListAsync(IOrderRepository orders, CancellationToken cancellationToken) =>
         Results.Ok((await orders.ListAsync(DemoAccount.Id, cancellationToken)).Select(BuyOrders.ToResponse));
@@ -90,5 +103,5 @@ internal static class BuyOrderEndpoints
         Results.ValidationProblem(new Dictionary<string, string[]>
         {
             ["quantity"] = ["Informe uma quantidade válida, com até seis casas decimais e valor total a partir de USD 0,01."]
-        });
+        }, title: "Quantidade inválida.");
 }

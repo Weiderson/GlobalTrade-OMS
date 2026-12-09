@@ -12,7 +12,7 @@ public sealed class MySqlAccountRepository(GlobalTradeDbContext db)
 
     public async Task<bool> TryApplyAsync(Guid accountId, ExchangeResponse exchange, CancellationToken cancellationToken)
     {
-        // The balance check and both writes share the same atomic InnoDB statement.
+        // O InnoDB verifica o saldo, debita e credita em uma única operação atômica.
         var affectedRows = await db.Accounts
             .Where(account => account.Id == accountId
                 && account.BrlBalance >= exchange.AmountBrl

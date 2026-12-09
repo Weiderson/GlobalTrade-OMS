@@ -8,36 +8,51 @@ namespace GlobalTrade.Infrastructure;
 
 public sealed class MySqlOrderExecution(GlobalTradeDbContext db, TimeProvider clock)
 {
-    public async Task ProcessAsync(OrderCreated message, CancellationToken cancellationToken)
+    public Task ProcessAsync(OrderCreated message, CancellationToken cancellationToken) =>
+        CompleteAsync(message, null, cancellationToken);
+
+    public Task RejectFailedAsync(OrderCreated message, CancellationToken cancellationToken) =>
+        CompleteAsync(message, "A execução falhou após as tentativas de processamento.", cancellationToken);
+
+    private async Task CompleteAsync(OrderCreated message, string? rejectionReason, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         if (await db.ProcessedMessages.AnyAsync(entry => entry.Id == message.MessageId, cancellationToken)) return;
 
-        // Claim the pending order atomically. A duplicate waits for the first transaction and then matches no row.
+        // Uma reentrega aguarda a primeira transação e então deixa de encontrar a ordem como pendente.
+        var claimedStatus = rejectionReason is null ? OrderStatus.Executed : OrderStatus.Rejected;
         var claimed = await db.Orders.Where(order => order.Id == message.OrderId &&
                 order.AccountId == message.AccountId && order.Status == OrderStatus.Pending)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.Status, OrderStatus.Executed),
+            .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.Status, claimedStatus),
                 cancellationToken);
         if (claimed == 0) return;
 
         var order = await db.Orders.AsNoTracking().SingleAsync(entry => entry.Id == message.OrderId, cancellationToken);
 
-        // Keep the account row locked while reading and updating the position.
+        // Bloqueia a linha da conta durante a leitura e a atualização da posição.
         var account = await db.Accounts.Where(entry => entry.Id == order.AccountId && entry.UsdReserved >= order.ReservedUsd)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(entry => entry.UsdReserved, entry => entry.UsdReserved - order.ReservedUsd), cancellationToken);
         if (account != 1) throw new InvalidOperationException("Reserva da ordem não encontrada.");
 
-        var position = await db.Positions.AsNoTracking()
-            .SingleOrDefaultAsync(entry => entry.AccountId == order.AccountId && entry.Symbol == order.Symbol,
-                cancellationToken);
+        Position? position = null;
+        if (rejectionReason is null)
+        {
+            position = await db.Positions.AsNoTracking()
+                .SingleOrDefaultAsync(entry => entry.AccountId == order.AccountId && entry.Symbol == order.Symbol,
+                    cancellationToken);
+        }
 
         var quantity = (position?.Quantity ?? 0m) + order.Quantity;
-        var status = quantity > BuyOrders.MaxPositionQuantity ? OrderStatus.Rejected : OrderStatus.Executed;
+        if (quantity > BuyOrders.MaxPositionQuantity) rejectionReason ??= "Limite da posição atingido.";
+        var status = rejectionReason is null ? OrderStatus.Executed : OrderStatus.Rejected;
         if (status == OrderStatus.Rejected)
         {
-            await db.Orders.Where(entry => entry.Id == order.Id)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Status, OrderStatus.Rejected), cancellationToken);
+            if (claimedStatus != status)
+            {
+                await db.Orders.Where(entry => entry.Id == order.Id)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Status, status), cancellationToken);
+            }
             await db.Accounts.Where(entry => entry.Id == order.AccountId)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(entry => entry.UsdAvailable, entry => entry.UsdAvailable + order.ReservedUsd),
@@ -53,8 +68,7 @@ public sealed class MySqlOrderExecution(GlobalTradeDbContext db, TimeProvider cl
         }
 
         var now = clock.GetUtcNow();
-        var update = new OrderStatusChanged(Guid.NewGuid(), order.Id, order.AccountId, status, now,
-            status == OrderStatus.Rejected ? "Limite da posição atingido." : null);
+        var update = new OrderStatusChanged(Guid.NewGuid(), order.Id, order.AccountId, status, now, rejectionReason);
         db.ProcessedMessages.Add(new ProcessedMessage(message.MessageId, order.Id, now.UtcDateTime));
         db.OutboxMessages.Add(new OutboxMessage(update.MessageId, order.Id, OrderMessaging.StatusKey,
             JsonSerializer.Serialize(update, OrderMessaging.Json), now.UtcDateTime, null));

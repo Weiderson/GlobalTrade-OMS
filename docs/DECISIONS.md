@@ -54,3 +54,43 @@ Passaram o build .NET, 21 testes (14 unitários e 7 de integração) e o build d
 | 2026-12-06 | Limite de requisições | Reutilizar a cotação por ativo e por processo por 15 segundos. | Permite publicar no painel a cada três segundos sem consultar o provedor externo a cada atualização visual. |
 
 Passaram o restore, os builds, o publish da API e do Worker em Release e os 31 testes (24 unitários e 7 de integração). Os testes do provedor usam respostas HTTP controladas, sem uma credencial externa. A configuração do Compose validou os seis serviços. O roteiro do job Compose passou com processos locais, incluindo Nginx, upgrade WebSocket, execução de ordem, saldo e auditoria. A execução dos contêineres fica para o GitHub Actions, pois o workspace não permite acesso ao socket do Docker.
+
+## Página Sobre e autoria
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-09 | Apresentação do projeto | Adicionar rodapé compartilhado e página React em /sobre com o fluxo de uma ordem, foto local e perfis profissionais do autor. | O fallback de navegação do Vite e do Nginx permite compartilhar o endereço e abrir a página diretamente, sem dependência de roteamento adicional. |
+| 2026-12-09 | Origem das cotações na página Sobre | Explicar que a Finnhub é opcional e que o painel identifica a origem de cada cotação. | A atualização automática do painel é a mesma para preços simulados e externos. |
+
+A checagem TypeScript e o build programático do Vite passaram. O teste em navegador conferiu o acesso direto, o recarregamento, os links de navegação, a foto e a largura em telas pequenas. O restore do .NET encontrou uma restrição de acesso ao NuGet.Config do perfil nesta sessão.
+
+## Revisão de idioma e correções da auditoria
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-09 | Revisão de idioma | Manter nomes de funções e métodos em inglês e mensagens da aplicação em português brasileiro. | Preserva a convenção do código e apresenta a validação no idioma do painel. |
+| 2026-12-09 | Recebimento de operações | Aceitar `Idempotency-Key` opcional e gravar o resultado aceito junto com a atualização financeira. | Preserva os clientes existentes e permite recuperar uma resposta perdida sem repetir a operação. |
+| 2026-12-09 | Fila de falhas | Rejeitar a ordem pendente identificada pela outbox e devolver a reserva em uma transação. Encaminhar mensagens sem vínculo para quarentena. | Permite recuperar o saldo sem confiar no corpo potencialmente corrompido da mensagem. |
+| 2026-12-09 | Prontidão | Reportar degradação na API quando MongoDB ou RabbitMQ falham. Exigir as dependências configuradas no Worker. | Preserva os fluxos disponíveis na API e indica dependências de processamento indisponíveis. |
+| 2026-12-09 | Painel | Cancelar consultas de saldo substituídas e marcar cotações a partir de 60 segundos de idade. | Evita aplicar respostas fora de ordem e dá contexto ao preço fora do pregão. |
+
+O build .NET passou sem avisos, o build do frontend terminou com êxito e passaram os 35 testes .NET (24 unitários e 11 de integração). A primeira execução de integração no Windows encontrou uma restrição no log de eventos. A repetição usou os demais provedores de log e bancos de teste isolados. No Compose separado da demonstração, a API e o Worker responderam aos checks de prontidão. Foram confirmados a repetição de compra e câmbio, a execução normal e o retorno da reserva com auditoria após duas entregas da mesma mensagem na DLQ. O teste no navegador confirmou o descarte de saldo atrasado, a reutilização da chave de câmbio, a indicação de cotação antiga e a mensagem de formulário em português com o navegador em inglês.
+
+## Manual de integração contínua
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-09 | Documentar o fluxo de PRs | Registrar no manual o uso de uma branch temporária por mudança com o CI existente antes do merge na `main`. | O fluxo atual já verifica os PRs. Uma implantação temporária atende à necessidade adicional de testar o painel manualmente. |
+
+## Marca e perfis do autor
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-09 | Padronizar o nome | Usar GlobalTrade-OMS na interface e na documentação. Usar caminhos relativos nas referências locais dos HTMLs. | Os documentos podem ser abertos a partir de outros clones do repositório. |
+| 2026-12-09 | Links da página Sobre | Abrir GitHub e LinkedIn em nova aba e anunciar esse comportamento aos leitores de tela. | Os perfis podem ser consultados com o painel disponível na aba de origem. |
+
+## Proposta de hospedagem gerenciada
+
+| Data | Tarefa | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 2026-12-09 | Documentar a arquitetura na AWS | Registrar no manual local a proposta com ECS Fargate, Application Load Balancer, RDS para MySQL, Amazon MQ para RabbitMQ e MongoDB Atlas. | A proposta reaproveita os contêineres e preserva os contratos de dados e mensageria do projeto. |
