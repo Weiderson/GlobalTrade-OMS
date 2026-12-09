@@ -94,3 +94,7 @@ O build .NET passou sem avisos, o build do frontend terminou com êxito e passar
 | Data | Tarefa | Decisão | Motivo |
 | --- | --- | --- | --- |
 | 2026-12-09 | Documentar a arquitetura na AWS | Registrar no manual local a proposta com ECS Fargate, Application Load Balancer, RDS para MySQL, Amazon MQ para RabbitMQ e MongoDB Atlas. | A proposta reaproveita os contêineres e preserva os contratos de dados e mensageria do projeto. |
+| 2026-12-09 | Documentação local da AWS | Guardar as orientações de contratação e cobrança em `docs/aws/plano` e ignorar toda a árvore `docs/aws` no Git. | Mantém esse material no workspace local. |
+| 2026-12-09 | Demonstração temporária no Lightsail | Usar um arquivo Compose complementar com Caddy, HTTPS e autenticação de acesso à demonstração. | Reaproveita o painel e o proxy do SignalR e mantém os serviços atrás de uma única entrada HTTPS. |
+
+A validação local confirmou que o Compose publica apenas as portas do Caddy. O teste usou um certificado local confiado pelo cliente e verificou o redirecionamento para HTTPS, a exigência de credenciais, o upgrade WebSocket do SignalR e a execução de uma ordem até a auditoria. Os builds e os 35 testes .NET passaram.

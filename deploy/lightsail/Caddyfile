@@ -1,0 +1,9 @@
+https://{$LIGHTSAIL_DOMAIN} {
+	basic_auth {
+		{$DEMO_AUTH_USER} {$DEMO_AUTH_PASSWORD_HASH}
+	}
+
+	reverse_proxy frontend:80 {
+		header_up -Authorization
+	}
+}

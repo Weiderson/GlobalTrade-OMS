@@ -128,3 +128,18 @@ Em terminais PowerShell separados na raiz do clone:
 O arquivo `.env.example` documenta os nomes das variáveis e usa valores de exemplo. As aplicações .NET leem variáveis do ambiente do processo. O Vite encaminha `/api` e `/hubs` para a API local na porta 8080. Em uma implantação com o build estático, sirva o frontend, `/api` e `/hubs` sob a mesma origem e preserve o upgrade WebSocket. No Compose, o Nginx serve o build e encaminha essas rotas à API, incluindo o upgrade WebSocket.
 
 A API informa a situação do MySQL, do MongoDB e do RabbitMQ configurados em `/health`. Use `/health/live` na API ou no Worker para verificar se o processo responde. Quando uma ordem chega à fila de falhas de execução, o Worker rejeita a ordem pendente e devolve a reserva ao saldo. Mensagens sem vínculo com uma ordem ficam em `globaltrade.orders.execute.quarantine` para inspeção no RabbitMQ.
+
+## Demonstração no AWS Lightsail
+
+Use uma VM Linux com Docker Engine e Compose v2. A configuração adicional de [Lightsail](deploy/lightsail/compose.yaml) publica apenas o Caddy nas portas 80 e 443. O Caddy gerencia o certificado HTTPS e protege todo o painel, a API e o Hub com uma credencial de acesso à demonstração. A conta de investimento permanece compartilhada pelos visitantes autorizados.
+
+Na VM, aponte o DNS do domínio para o IP público da instância e permita tráfego nas portas 80 e 443. Crie um `.env` a partir do exemplo e substitua as senhas de MySQL, MongoDB e RabbitMQ por valores próprios. Informe o usuário de acesso em `DEMO_AUTH_USER` e o domínio em `LIGHTSAIL_DOMAIN`, sem protocolo ou caminho. Gere o hash da senha da demonstração interativamente e salve-o em `DEMO_AUTH_PASSWORD_HASH` entre aspas simples.
+
+```bash
+docker run --rm -it caddy:2.11.9-alpine caddy hash-password
+chmod 600 .env
+docker compose -f compose.yaml -f deploy/lightsail/compose.yaml config --quiet
+docker compose -f compose.yaml -f deploy/lightsail/compose.yaml up -d --build --wait
+```
+
+Abra o domínio por HTTPS e entre com a credencial de demonstração. Confirme que a página Sobre abre e que uma ordem de teste aparece no histórico. Preserve os volumes ao atualizar os serviços. Antes de encerrar a VM de teste, exporte os dados que precisar manter.

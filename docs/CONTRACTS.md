@@ -13,6 +13,8 @@ O Hub SignalR está disponível em `/hubs/market?demoAccount=demo`. A negociaç�
 
 Na API, `dependencies` informa os estados de `mysql` e, quando configurados, `mongodb` e `rabbitmq`. Falhas do MongoDB ou do RabbitMQ retornam `Degraded` e preservam os fluxos que dependem apenas do MySQL. No Worker, `/health` devolve `200 text/plain` com `Healthy` após o início do processamento e enquanto as dependências configuradas respondem, ou `503` com `Unhealthy`. O Compose verifica a prontidão do Worker pelo loopback interno na porta 8081. O Worker também expõe `/health/live`.
 
+Na configuração do Lightsail, o proxy HTTPS exige autenticação Basic para servir o painel e encaminhar as requisições a `/api` e `/hubs`. Uma requisição sem credencial válida recebe `401` do proxy. A API e o Hub continuam validando a identificação da conta demo nos formatos descritos abaixo.
+
 ## REST de negócio
 
 A conta demo, o câmbio, as ordens de compra e a consulta de auditoria estão disponíveis. O corpo usa JSON com propriedades em camelCase. UUIDs são strings, datas usam ISO 8601 em UTC e decimais são números JSON. Os valores permitidos de `status` são `Pending`, `Executed` e `Rejected`.
