@@ -68,12 +68,13 @@ public sealed partial class DemoAccountTests
         var entry = Assert.Single(Assert.IsType<OrderAuditEntryResponse[]>(entries));
         Assert.Equal(OrderStatus.Pending, entry.Status);
         Assert.Equal(order.Id, entry.MessageId);
+        Assert.Equal(BuyOrders.WebPanelOrigin, entry.Origin);
     }
 
     private sealed class SampleAudit : IOrderAuditRepository
     {
         public Task<IReadOnlyList<OrderAuditLog>> ListAsync(Guid orderId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<OrderAuditLog>>(
-                [new OrderAuditLog(orderId, orderId, OrderStatus.Pending, DateTimeOffset.UnixEpoch, null)]);
+                [new OrderAuditLog(orderId, orderId, OrderStatus.Pending, DateTimeOffset.UnixEpoch, null, BuyOrders.WebPanelOrigin)]);
     }
 }

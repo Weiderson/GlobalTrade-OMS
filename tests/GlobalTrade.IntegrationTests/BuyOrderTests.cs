@@ -17,6 +17,7 @@ public sealed partial class DemoAccountTests
     {
         using var client = app.CreateClient();
         client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+        client.DefaultRequestHeaders.Add("X-Order-Origin", BuyOrders.WebPanelOrigin);
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
         await db.Accounts.Where(account => account.Id == DemoAccount.Id)
@@ -42,6 +43,7 @@ public sealed partial class DemoAccountTests
             entry.RoutingKey == OrderMessaging.StatusKey);
         var update = Assert.IsType<OrderStatusChanged>(JsonSerializer.Deserialize<OrderStatusChanged>(statusEvent.Payload, OrderMessaging.Json));
         Assert.Equal(OrderStatus.Rejected, update.Status);
+        Assert.Equal(BuyOrders.WebPanelOrigin, update.Origin);
         Assert.Equal("A execução falhou após as tentativas de processamento.", update.Reason);
         Assert.Equal(1, await db.ProcessedMessages.CountAsync(entry => entry.Id == message.MessageId));
     }
@@ -51,6 +53,7 @@ public sealed partial class DemoAccountTests
     {
         using var client = app.CreateClient();
         client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+        client.DefaultRequestHeaders.Add("X-Order-Origin", BuyOrders.WebPanelOrigin);
         await using var verification = app.Services.CreateAsyncScope();
         var db = verification.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
         await db.Accounts.Where(entry => entry.Id == DemoAccount.Id)
@@ -78,6 +81,7 @@ public sealed partial class DemoAccountTests
             .SingleAsync(entry => entry.OrderId == order.Id && entry.RoutingKey == OrderMessaging.CreatedKey);
         Assert.Null(queued.PublishedAt);
         var message = Assert.IsType<OrderCreated>(JsonSerializer.Deserialize<OrderCreated>(queued.Payload, OrderMessaging.Json));
+        Assert.Equal(BuyOrders.WebPanelOrigin, message.Origin);
 
         async Task ProcessAsync()
         {
@@ -97,8 +101,10 @@ public sealed partial class DemoAccountTests
             .Where(entry => entry.AccountId == DemoAccount.Id && entry.Symbol == "AAPL")
             .Select(entry => entry.Quantity).SingleAsync());
         Assert.Equal(1, await db.ProcessedMessages.CountAsync(entry => entry.Id == message.MessageId));
-        Assert.Equal(1, await db.OutboxMessages.CountAsync(entry => entry.OrderId == order.Id &&
-            entry.RoutingKey == OrderMessaging.StatusKey));
+        var completed = await db.OutboxMessages.SingleAsync(entry => entry.OrderId == order.Id &&
+            entry.RoutingKey == OrderMessaging.StatusKey);
+        var update = Assert.IsType<OrderStatusChanged>(JsonSerializer.Deserialize<OrderStatusChanged>(completed.Payload, OrderMessaging.Json));
+        Assert.Equal(BuyOrders.WebPanelOrigin, update.Origin);
         var listed = await client.GetFromJsonAsync<OrderResponse[]>("/api/orders");
         Assert.Contains(listed!, entry => entry.Id == order.Id && entry.Status == OrderStatus.Executed);
     }
@@ -123,6 +129,7 @@ public sealed partial class DemoAccountTests
         var order = Assert.IsType<OrderResponse>(await accepted.Content.ReadFromJsonAsync<OrderResponse>());
         var outbox = await db.OutboxMessages.AsNoTracking().SingleAsync(entry => entry.OrderId == order.Id);
         var message = Assert.IsType<OrderCreated>(JsonSerializer.Deserialize<OrderCreated>(outbox.Payload, OrderMessaging.Json));
+        Assert.Null(message.Origin);
         db.ChangeTracker.Clear();
         await new MySqlOrderExecution(db, TimeProvider.System).ProcessAsync(message, CancellationToken.None);
 
@@ -131,5 +138,19 @@ public sealed partial class DemoAccountTests
         var balance = Assert.IsType<AccountResponse>(await client.GetFromJsonAsync<AccountResponse>("/api/account"));
         Assert.Equal(200m, balance.UsdAvailable);
         Assert.Equal(0m, balance.UsdReserved);
+    }
+
+    [Theory]
+    [InlineData("Outro")]
+    [InlineData("WebPanel, WebPanel")]
+    public async Task BuyOrderRejectsAnInvalidOrRepeatedOrigin(string origin)
+    {
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("X-Order-Origin", origin);
+
+        using var response = await client.PostAsJsonAsync("/api/orders", new CreateOrderRequest("AAPL", 0.5m));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

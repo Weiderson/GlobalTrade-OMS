@@ -31,6 +31,10 @@ public sealed class MongoOrderAuditRepository : IOrderAuditRepository
             .SetOnInsert(document => document.Status, entry.Status.ToString())
             .SetOnInsert(document => document.OccurredAt, entry.OccurredAt.UtcDateTime)
             .SetOnInsert(document => document.Reason, entry.Reason);
+        if (entry.Origin is { } origin)
+        {
+            insert = insert.SetOnInsert(document => document.Origin, origin);
+        }
         await entries.UpdateOneAsync(filter, insert, new UpdateOptions { IsUpsert = true }, token);
     }
 
@@ -39,7 +43,7 @@ public sealed class MongoOrderAuditRepository : IOrderAuditRepository
         var key = orderId.ToString("D");
         var documents = await entries.Find(document => document.OrderId == key).ToListAsync(cancellationToken);
         return documents.Select(document => new OrderAuditLog(orderId, Guid.Parse(document.MessageId),
-                Enum.Parse<OrderStatus>(document.Status), document.OccurredAt, document.Reason))
+                Enum.Parse<OrderStatus>(document.Status), document.OccurredAt, document.Reason, document.Origin))
             .OrderBy(entry => entry.OccurredAt)
             .ThenBy(entry => entry.Status == OrderStatus.Pending ? 0 : 1)
             .ThenBy(entry => entry.MessageId)
@@ -54,5 +58,6 @@ public sealed class MongoOrderAuditRepository : IOrderAuditRepository
         public string Status { get; init; } = string.Empty;
         public DateTime OccurredAt { get; init; }
         public string? Reason { get; init; }
+        public string? Origin { get; init; }
     }
 }

@@ -81,16 +81,7 @@ public sealed partial class DemoAccountTests : IClassFixture<WebApplicationFacto
         using var client = app.CreateClient();
         client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
 
-        using (var scope = app.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
-            // Restaura os saldos no banco de testes para repetir o cenário.
-            await db.Accounts.Where(account => account.Id == DemoAccount.Id)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(account => account.BrlBalance, 10_000m)
-                    .SetProperty(account => account.UsdAvailable, 500m)
-                    .SetProperty(account => account.UsdReserved, 0m));
-        }
+        await SetExchangeBalancesAsync(10_000m, 500m, 0m);
 
         var starting = await client.GetFromJsonAsync<AccountResponse>("/api/account");
         Assert.Equal(new AccountResponse(DemoAccount.Id, "Investidor Demo", 10_000m, 500m, 0m), starting);
@@ -112,5 +103,63 @@ public sealed partial class DemoAccountTests : IClassFixture<WebApplicationFacto
 
         var final = await client.GetFromJsonAsync<AccountResponse>("/api/account");
         Assert.Equal(new AccountResponse(DemoAccount.Id, "Investidor Demo", 3_000m, 1_893m, 0m), final);
+    }
+
+    [Theory]
+    [InlineData(900000, 1000)]
+    [InlineData(900001, 10000)]
+    public async Task ExchangeRefillsOnlyBelowOneThousandReais(int amountInCents, int expectedBrl)
+    {
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+        await SetExchangeBalancesAsync(10_000m, 500m, 25m);
+
+        using var response = await client.PostAsJsonAsync("/api/exchanges", new ExchangeRequest(amountInCents / 100m));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var account = await client.GetFromJsonAsync<AccountResponse>("/api/account");
+        Assert.Equal(new AccountResponse(DemoAccount.Id, "Investidor Demo", expectedBrl, 2_291m, 25m), account);
+    }
+
+    [Fact]
+    public async Task ConcurrentExchangesRefillOnceAtTheThreshold()
+    {
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+        await SetExchangeBalancesAsync(1_000m, 500m, 25m);
+
+        var request = new ExchangeRequest(500m);
+        var responses = await Task.WhenAll(client.PostAsJsonAsync("/api/exchanges", request),
+            client.PostAsJsonAsync("/api/exchanges", request));
+        using var first = responses[0];
+        using var second = responses[1];
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+
+        var account = await client.GetFromJsonAsync<AccountResponse>("/api/account");
+        Assert.Equal(new AccountResponse(DemoAccount.Id, "Investidor Demo", 9_500m, 699m, 25m), account);
+    }
+
+    [Fact]
+    public async Task StartupRefillsAnExistingEmptyDemoBalance()
+    {
+        await SetExchangeBalancesAsync(0m, 750m, 25m);
+
+        await using var restarted = app.WithWebHostBuilder(_ => { });
+        using var client = restarted.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Demo-Account", "demo");
+
+        var account = await client.GetFromJsonAsync<AccountResponse>("/api/account");
+        Assert.Equal(new AccountResponse(DemoAccount.Id, "Investidor Demo", 10_000m, 750m, 25m), account);
+    }
+
+    private async Task SetExchangeBalancesAsync(decimal brl, decimal usd, decimal reserved)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>();
+        await db.Accounts.Where(account => account.Id == DemoAccount.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(account => account.BrlBalance, brl)
+                .SetProperty(account => account.UsdAvailable, usd)
+                .SetProperty(account => account.UsdReserved, reserved));
     }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
-import { OrderAuditDialog, orderStatusLabels, type OrderStatus } from './OrderAuditDialog'
+import { OrderAuditDialog, OrderAuditHistory, orderStatusLabels, type OrderStatus } from './OrderAuditDialog'
+import { OrderProgress } from './OrderProgress'
 import { clearRequestKey, getRequestKey } from './requestKeys'
 import { useMarketUpdates, type MarketQuote } from './useMarketUpdates'
 
@@ -16,6 +17,7 @@ const usd = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' 
 const quoteTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' })
 const ordersPath = '/api/orders'
 const quoteMaxAgeMs = 60_000
+const pendingOrderRefreshMs = 3000
 
 type Props = { headers: Record<string, string>; canTrade: boolean; onChanged: () => Promise<void> }
 
@@ -25,13 +27,32 @@ async function loadOrders(headers: Props['headers'], signal?: AbortSignal): Prom
   return response.json()
 }
 
+export function OrderListHeader({ connected, ordersUnavailable, busy, onRefresh }: {
+  connected: boolean
+  ordersUnavailable: boolean
+  busy: boolean
+  onRefresh: () => void
+}) {
+  return (
+    <div className="mt-6 flex items-center justify-between gap-4">
+      <h3 className="font-medium">Ordens</h3>
+      {(!connected || ordersUnavailable) && (
+        <button type="button" disabled={busy} onClick={onRefresh} className="text-sm text-emerald-300 underline">
+          Atualizar ordens
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function OrderPanel({ headers, canTrade, onChanged }: Props) {
   const [orders, setOrders] = useState<Order[]>([])
   const [symbol, setSymbol] = useState(symbols[0])
   const [quantity, setQuantity] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [latest, setLatest] = useState('')
+  const [ordersUnavailable, setOrdersUnavailable] = useState(false)
+  const [latestOrderId, setLatestOrderId] = useState<string>()
   const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({})
   const [auditId, setAuditId] = useState<string>()
   const [now, setNow] = useState(Date.now)
@@ -40,6 +61,9 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
   const quotedAt = selectedQuote && Date.parse(selectedQuote.quotedAt)
   const quoteIsStale = quotedAt !== undefined && now - quotedAt >= quoteMaxAgeMs
   const auditedOrder = orders.find((entry) => entry.id === auditId)
+  const latestOrder = orders.find((entry) => entry.id === latestOrderId)
+  const mostRecentOrder = orders[0]
+  const trackedOrderIsPending = latestOrder?.status === 'Pending' || mostRecentOrder?.status === 'Pending'
 
   const connected = useMarketUpdates(
     (quote) => setQuotes((current) => {
@@ -60,16 +84,20 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
       const updated = await loadOrders(headers, controller.signal)
       if (!controller.signal.aborted) {
         setOrders(updated)
+        setOrdersUnavailable(false)
         await onChanged()
       }
     } catch {
-      if (!controller.signal.aborted) setError('Não foi possível consultar as ordens.')
+      if (!controller.signal.aborted) setOrdersUnavailable(true)
     } finally {
       if (pendingList.current === controller) pendingList.current = null
     }
   }
 
   const loadInitialOrders = useEffectEvent(() => void syncOrders())
+  const refreshPendingOrder = useEffectEvent(() => {
+    if (!pendingList.current) void syncOrders()
+  })
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -81,13 +109,16 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
     return () => pendingList.current?.abort()
   }, [headers])
 
+  useEffect(() => {
+    if (!trackedOrderIsPending) return
+    const timer = window.setInterval(() => refreshPendingOrder(), pendingOrderRefreshMs)
+    return () => window.clearInterval(timer)
+  }, [trackedOrderIsPending])
+
   async function refresh() {
     setBusy(true)
-    setError('')
     try {
       await syncOrders()
-    } catch {
-      setError('Não foi possível consultar as ordens.')
     } finally {
       setBusy(false)
     }
@@ -97,7 +128,6 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
     event.preventDefault()
     if (busy || !canTrade) return
     setError('')
-    setLatest('')
 
     if (!/^\d+(?:[,.]\d{1,6})?$/.test(quantity.trim())) {
       setError('Informe uma quantidade com até seis casas decimais.')
@@ -109,7 +139,12 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
     try {
       const response = await fetch(ordersPath, {
         method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': getRequestKey(ordersPath, body) },
+        headers: {
+          ...headers,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': getRequestKey(ordersPath, body),
+          'X-Order-Origin': 'WebPanel',
+        },
         body,
       })
 
@@ -129,8 +164,8 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
       setOrders((current) => current.some((order) => order.id === created.id && order.status !== 'Pending')
         ? current
         : [created, ...current.filter((order) => order.id !== created.id)])
+      setLatestOrderId(created.id)
       setQuantity('')
-      setLatest('Ordem recebida.')
       await syncOrders()
     } catch {
       setError('Não foi possível confirmar a ordem. Tente novamente com os mesmos dados.')
@@ -173,13 +208,9 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
         </button>
       </form>
       {error && <p role="alert" className="mt-4 text-rose-300">{error}</p>}
-      {latest && <p role="status" className="mt-4 text-emerald-300">{latest}</p>}
-      <div className="mt-6 flex items-center justify-between gap-4">
-        <h3 className="font-medium">Ordens</h3>
-        <button type="button" disabled={busy} onClick={refresh} className="text-sm text-emerald-300 underline">
-          Atualizar ordens
-        </button>
-      </div>
+      <OrderProgress order={latestOrder} />
+      <OrderListHeader connected={connected} ordersUnavailable={ordersUnavailable} busy={busy} onRefresh={refresh} />
+      {ordersUnavailable && <p role="alert" className="mt-3 text-sm text-rose-300">Não foi possível consultar as ordens.</p>}
       {orders.length ? (
         <ul className="mt-3 divide-y divide-slate-800">
           {orders.map((order) => (
@@ -191,11 +222,23 @@ export function OrderPanel({ headers, canTrade, onChanged }: Props) {
             </li>
           ))}
         </ul>
-      ) : <p className="mt-3 text-sm text-slate-300">Nenhuma ordem registrada.</p>}
+      ) : !ordersUnavailable && <p className="mt-3 text-sm text-slate-300">Nenhuma ordem registrada.</p>}
       {auditedOrder && (
         <OrderAuditDialog key={auditedOrder.id} orderId={auditedOrder.id} orderStatus={auditedOrder.status}
           headers={headers} onClose={() => setAuditId(undefined)} />
       )}
+      <section aria-labelledby="recent-audit-title" className="mt-6 border-t border-slate-800 pt-5">
+        <h3 id="recent-audit-title" className="font-medium">Auditoria da última ordem</h3>
+        {mostRecentOrder ? (
+          <>
+            <p className="mt-1 text-sm text-slate-300">{mostRecentOrder.symbol} · {orderStatusLabels[mostRecentOrder.status]}</p>
+            <OrderAuditHistory key={mostRecentOrder.id} orderId={mostRecentOrder.id}
+              orderStatus={mostRecentOrder.status} headers={headers} />
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-slate-300">Nenhuma ordem registrada para exibir a auditoria.</p>
+        )}
+      </section>
     </section>
   )
 }

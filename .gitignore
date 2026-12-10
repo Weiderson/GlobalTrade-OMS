@@ -10,3 +10,9 @@ dist/
 .env.*
 !.env.example
 /docs/aws/
+.aws/
+*.pem
+*.key
+*.ppk
+*.pfx
+*.p12

@@ -27,4 +27,5 @@ public sealed record OrderAuditEntryResponse(
     Guid MessageId,
     [property: JsonConverter(typeof(JsonStringEnumConverter<OrderStatus>))] OrderStatus Status,
     DateTimeOffset OccurredAt,
-    string? Reason);
+    string? Reason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Origin = null);

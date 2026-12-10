@@ -25,7 +25,7 @@ Envie `X-Demo-Account: demo` em todas as rotas abaixo. A API deve aceitar exatam
 | --- | --- | --- | --- |
 | `GET /api/account` | Sem corpo | `200` com `AccountResponse` | `404` se a conta ainda não existir |
 | `POST /api/exchanges` | `{"amountBrl":1000.00}` | `200` com `ExchangeResponse` após a transação | `400` para valor inválido, `409` se o saldo BRL for insuficiente ou o crédito exceder a capacidade do saldo USD |
-| `POST /api/orders` | `{"symbol":"AAPL","quantity":0.25}` | `202`, cabeçalho `Location: /api/orders/{orderId}` e `OrderResponse` em `Pending` | `400` para ativo ou quantidade inválidos, `409` para saldo USD insuficiente, `503` se a cotação estiver indisponível |
+| `POST /api/orders` | `{"symbol":"AAPL","quantity":0.25}` | `202`, cabeçalho `Location: /api/orders/{orderId}` e `OrderResponse` em `Pending` | `400` para ativo, quantidade ou cabeçalho de origem inválidos, `409` para saldo USD insuficiente, `503` se a cotação estiver indisponível |
 | `GET /api/orders` | Sem corpo | `200` com lista de `OrderResponse`, do mais recente ao mais antigo | `404` se a conta ainda não existir |
 | `GET /api/orders/{orderId}` | Sem corpo | `200` com `OrderResponse` | `400` para UUID inválido, `404` se a ordem não pertencer à conta ou não existir |
 | `GET /api/orders/{orderId}/audit` | Sem corpo | `200` com lista de `OrderAuditEntryResponse` em ordem cronológica. Use lista vazia enquanto a auditoria estiver pendente. | `400` para UUID inválido, `404` se a ordem não pertencer à conta ou não existir, `503` se a auditoria estiver indisponível |
@@ -36,14 +36,18 @@ Os textos de erro da API são apresentados em português brasileiro. Identifique
 
 Nos POSTs de câmbio e ordem, envie opcionalmente um único `Idempotency-Key` com UUID no formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`. Cabeçalho vazio, UUID zerado, formato incorreto ou repetição do cabeçalho retorna `400`. A chave é vinculada à conta e à operação. Uma repetição com os mesmos dados devolve o status, corpo e, na ordem, o `Location` da aceitação original, mesmo após a execução da ordem. Reutilizar a chave com outros dados válidos retorna `409`. A API grava apenas os resultados bem-sucedidos, na mesma transação do débito ou da criação da ordem e sua outbox. Requisições sem chave mantêm o comportamento original. O painel reutiliza a chave após uma resposta inconclusiva, inclusive após recarregar na mesma sessão.
 
+O painel envia `X-Order-Origin: WebPanel` no `POST /api/orders` para declarar a origem do envio. O cabeçalho é opcional e, quando presente, deve ter exatamente um valor `WebPanel`. Valores inválidos ou repetidos retornam `400`. A origem é metadado de auditoria e uma repetição idempotente preserva a origem registrada na aceitação original.
+
 | DTO | Campos |
 | --- | --- |
 | `AccountResponse` | `id`, `name`, `brlBalance`, `usdAvailable`, `usdReserved` |
 | `ExchangeResponse` | `amountBrl`, `usdPerBrl`, `spreadRate`, `amountUsd` |
 | `OrderResponse` | `id`, `symbol`, `quantity`, `unitPriceUsd`, `reservedUsd`, `status`, `createdAt` |
-| `OrderAuditEntryResponse` | `messageId`, `status`, `occurredAt`, `reason` (string ou null) |
+| `OrderAuditEntryResponse` | `messageId`, `status`, `occurredAt`, `reason` (string ou null), `origin` (opcional, `WebPanel`) |
 
 O câmbio usa a taxa simulada fixa de 0,20 USD por BRL. O cálculo aplica `amountBrl × usdPerBrl × (1 − 0.005)`, arredondando o resultado final a duas casas decimais com pontos médios para longe de zero. Por exemplo, BRL 1000 à taxa 0,20 resulta em USD 199. O valor solicitado deve ser positivo, ter no máximo duas casas decimais, caber no saldo de até 9.999.999.999.999.999,99 BRL e render pelo menos USD 0,01. As ordens aceitam apenas compras de quantidade positiva com até seis casas decimais para AAPL, NVDA, MSFT, VOO e AMZN. O backend usa a cotação selecionada pelo provedor de mercado e arredonda a reserva a centavos de dólar com pontos médios para longe de zero. Uma ordem deve reservar pelo menos USD 0,01. A cotação aplicada fica registrada na ordem.
+
+Na conta demo, quando uma conversão válida deixa o saldo em reais abaixo de R$ 1.000,00, o saldo é reposto para R$ 10.000,00 na mesma atualização que credita os dólares. Com exatamente R$ 1.000,00, a reposição ainda não é acionada. O valor solicitado precisa caber no saldo disponível antes da conversão. Na inicialização, a API aplica a mesma reposição se uma conta existente já estiver abaixo do limite. A reposição só altera o saldo em reais e preserva ordens, posições e auditoria.
 
 ## SignalR
 
@@ -75,8 +79,10 @@ O Worker declara exchanges duráveis do tipo `direct` e filas duráveis, com men
 | `globaltrade.orders.dlx` | `order.status.failed` | `globaltrade.orders.status.dlq` | Operação |
 | `globaltrade.orders.dlx` | `order.audit.failed` | `globaltrade.orders.audit.dlq` | Operação |
 
-- `order.created` — `{ messageId, orderId, accountId, symbol, quantity, unitPriceUsd, reservedUsd, occurredAt }`.
-- `order.status.changed` — `{ messageId, orderId, accountId, status, occurredAt, reason }`. A API usa `accountId` para encaminhar ao grupo da conta e omite esse campo do payload do Hub.
+- `order.created` — `{ messageId, orderId, accountId, symbol, quantity, unitPriceUsd, reservedUsd, occurredAt, origin? }`.
+- `order.status.changed` — `{ messageId, orderId, accountId, status, occurredAt, reason, origin? }`. A API usa `accountId` para encaminhar ao grupo da conta. O payload do Hub omite `accountId` e `origin`.
+
+O campo opcional `origin` carrega `WebPanel` quando a origem foi declarada na criação da ordem. O Worker preserva esse valor nos eventos finais, inclusive na compensação pela DLQ, e grava o campo na auditoria do MongoDB quando presente. A auditoria de ordens anteriores continua sem origem declarada. Ao implantar a mudança, atualize a API antes do Worker para que a leitura aceite o campo novo.
 
 `market.quote.updated` carrega o mesmo payload de `MarketQuoteUpdated`. Essas mensagens são descartáveis e expiram em 10 segundos. A fila retém até 100 cotações.
 

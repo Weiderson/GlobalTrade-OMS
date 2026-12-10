@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual do Kiro em português · GlobalTrade-OMS</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; color: #152b3b; background: #eef4f6; }
+    body { margin: 0; }
+    .container { width: min(calc(100% - 2rem), 54rem); margin-inline: auto; }
+    header { background: #102b3e; color: #f3faff; padding: 2.5rem 0; }
+    header p { color: #d3e7f0; margin-bottom: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: .25rem 0 .75rem; }
+    main { padding: 1rem 0 2rem; }
+    section { background: #fff; border: 1px solid #c9d9df; border-radius: .75rem; margin-bottom: 1rem; padding: 1rem 1.25rem; }
+    h2 { font-size: 1.3rem; line-height: 1.2; margin: 0 0 .6rem; }
+    p, ol, ul { margin: .5rem 0; }
+    li + li { margin-top: .3rem; }
+    pre { overflow-x: auto; padding: .8rem; border-radius: .5rem; background: #eef4f6; }
+    code { color: #25465b; }
+    blockquote { border-left: .2rem solid #00566a; margin: .75rem 0; padding: .25rem 0 .25rem .85rem; }
+    a { color: #00566a; text-underline-offset: .15em; }
+    a:focus-visible { outline: 3px solid #a55800; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <p>GlobalTrade-OMS</p>
+      <h1>Manual do Kiro em português</h1>
+      <p>Instalação no Windows, diagnóstico de contêineres e preparação de mudanças na AWS.</p>
+    </div>
+  </header>
+  <main class="container">
+    <section>
+      <h2>1. Instalar e abrir o projeto</h2>
+      <ol>
+        <li>Na página de downloads do Kiro, selecione a IDE e a opção Windows. O <strong>User Installer</strong> atende à instalação na sua conta do Windows.</li>
+        <li>Abra o Kiro e entre com um dos provedores oferecidos, como GitHub, Google, AWS Builder ID ou a identidade da sua organização.</li>
+        <li>Abra a pasta raiz do repositório, onde ficam <code>AGENTS.md</code> e <code>compose.yaml</code>. O Kiro usa o <code>AGENTS.md</code> como contexto. Para entender a publicação, inclua também <code>deploy/lightsail/compose.yaml</code> e o <a href="GlobalTrade-Arquitetura-AWS.html">guia de arquitetura da AWS</a>.</li>
+      </ol>
+      <p>Para trabalhar pelo terminal, instale a versão <strong>CLI</strong> e use <code>kiro-cli login</code> para entrar e <code>kiro-cli chat</code> para abrir o chat na pasta do projeto. <a href="https://kiro.dev/downloads/">Downloads</a> · <a href="https://kiro.dev/docs/getting-started/installation/">Instalação</a> · <a href="https://kiro.dev/docs/getting-started/authentication/">Autenticação</a> · <a href="https://kiro.dev/docs/steering/">Instruções do projeto no Kiro</a></p>
+    </section>
+    <section>
+      <h2>2. Inspecionar os contêineres locais</h2>
+      <p>Com o Docker Desktop aberto, comece por uma consulta de leitura no terminal da raiz do repositório.</p>
+      <pre><code>docker compose ps -a
+docker compose logs --tail 60 api worker frontend</code></pre>
+      <p>O primeiro comando lista os serviços, inclusive os que pararam. O segundo mostra as últimas linhas de log da API, do Worker e do frontend. Você pode rodá-los no terminal ou pedir ao Kiro para executá-los com sua autorização. <a href="https://docs.docker.com/reference/cli/docker/compose/ps/">Comando ps</a> · <a href="https://docs.docker.com/reference/cli/docker/compose/logs/">Comando logs</a> · <a href="https://kiro.dev/docs/reference/built-in-tools/">Ferramentas do Kiro</a></p>
+      <blockquote>Use <code>docker compose ps -a</code> e consulte até 60 linhas dos logs da API e do Worker. Resuma quais serviços estão fora do ar, a primeira falha relevante e o que você verificaria em seguida. Faça só consultas e omita valores sensíveis.</blockquote>
+    </section>
+    <section>
+      <h2>3. Consultar a demonstração no Lightsail</h2>
+      <ol>
+        <li>Conecte-se à VM com o cliente SSH do Lightsail ou com um cliente SSH local autorizado.</li>
+        <li>Na VM, entre no diretório do projeto. Use os mesmos arquivos Compose da implantação. Os exemplos a seguir usam os dois arquivos versionados. Se a VM usar um arquivo complementar, inclua-o na mesma ordem usada na publicação.</li>
+        <li>Para o Kiro interpretar os resultados, compartilhe o resumo ou o trecho de log relevante depois de omitir senhas, tokens e strings de conexão.</li>
+      </ol>
+      <pre><code>docker compose -f compose.yaml -f deploy/lightsail/compose.yaml ps -a
+docker compose -f compose.yaml -f deploy/lightsail/compose.yaml \
+  logs --tail 60 caddy frontend api worker</code></pre>
+      <p>O login do Kiro dá acesso ao assistente. O acesso à VM depende da sua sessão SSH, e o acesso a recursos da AWS depende das permissões da identidade usada na AWS. Uma sessão local do Kiro só pode atuar na VM por meio de um acesso remoto autorizado. <a href="https://docs.aws.amazon.com/lightsail/latest/userguide/how-to-create-amazon-lightsail-instance-virtual-private-server-vps.html">Instâncias e acesso SSH no Lightsail</a></p>
+    </section>
+    <section>
+      <h2>4. Revisar ações que alteram o ambiente</h2>
+      <p>Use o modo supervisionado para revisar mudanças propostas. Restrinja as permissões do agente ao necessário e mantenha chaves SSH, credenciais AWS e valores do <code>.env</code> fora do chat e do repositório. Antes de autorizar uma publicação, peça para o Kiro indicar o ambiente, os serviços afetados, o efeito sobre os volumes e como verificar o resultado.</p>
+      <blockquote>Prepare o roteiro para atualizar a API, o Worker e o frontend da demonstração. Liste as imagens e os comandos propostos, preserve o <code>.env</code> e os volumes e inclua a verificação no GitHub Actions. Aguarde a revisão do roteiro antes de publicar.</blockquote>
+      <p>Após uma publicação, execute a checagem de acesso conforme o <a href="GlobalTrade-Verificacao-Lightsail.html">guia do GitHub Actions</a>. <a href="https://kiro.dev/docs/permissions/">Permissões do Kiro</a></p>
+    </section>
+    <section>
+      <h2>5. Preparar uma migração para ECS com Fargate</h2>
+      <p>Use o Kiro para transformar a proposta em infraestrutura como código, por exemplo com AWS CDK ou CloudFormation. O assistente ajuda a preparar e revisar a configuração. O ECS mantém as tarefas em execução e o Fargate fornece a capacidade para rodá-las.</p>
+      <blockquote>Leia o Compose e proponha uma implantação com frontend, API e Worker em serviços separados do ECS com Fargate. Mostre as dependências de banco e mensageria, a entrada HTTPS e o que precisa ser validado no SignalR. Prepare o código de infraestrutura para revisão antes de criar recursos.</blockquote>
+      <p><a href="https://aws.amazon.com/blogs/migration-and-modernization/agentic-cloud-modernization-accelerating-modernization-with-aws-mcps-and-kiro/">Kiro e infraestrutura como código na AWS</a> · <a href="https://aws.amazon.com/compare/ecs-and-fargate/">Responsabilidades do ECS e do Fargate</a></p>
+    </section>
+  </main>
+</body>
+</html>

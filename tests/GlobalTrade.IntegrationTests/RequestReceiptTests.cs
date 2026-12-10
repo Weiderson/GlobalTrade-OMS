@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using GlobalTrade.Application;
 using GlobalTrade.Domain;
 using GlobalTrade.Infrastructure;
@@ -44,12 +45,18 @@ public sealed partial class DemoAccountTests
         Assert.Equal(firstOrder.Headers.Location, secondOrder.Headers.Location);
         var order = Assert.IsType<OrderResponse>(await firstOrder.Content.ReadFromJsonAsync<OrderResponse>());
         Assert.Equal(order, await secondOrder.Content.ReadFromJsonAsync<OrderResponse>());
+        client.DefaultRequestHeaders.Add("X-Order-Origin", BuyOrders.WebPanelOrigin);
+        using var retriedOrder = await client.PostAsJsonAsync("/api/orders", buy);
+        Assert.Equal(HttpStatusCode.Accepted, retriedOrder.StatusCode);
+        Assert.Equal(order, await retriedOrder.Content.ReadFromJsonAsync<OrderResponse>());
         using var conflictingOrder = await client.PostAsJsonAsync("/api/orders", buy with { Quantity = 1m });
         Assert.Equal(HttpStatusCode.Conflict, conflictingOrder.StatusCode);
-        Assert.Equal(1, await db.OutboxMessages.CountAsync(message => message.OrderId == order.Id));
+        var queued = await db.OutboxMessages.SingleAsync(message => message.OrderId == order.Id);
+        var eventData = Assert.IsType<OrderCreated>(JsonSerializer.Deserialize<OrderCreated>(queued.Payload, OrderMessaging.Json));
+        Assert.Null(eventData.Origin);
 
         var account = Assert.IsType<AccountResponse>(await client.GetFromJsonAsync<AccountResponse>("/api/account"));
-        Assert.Equal(900m, account.BrlBalance);
+        Assert.Equal(10_000m, account.BrlBalance);
         Assert.Equal(419.90m, account.UsdAvailable);
         Assert.Equal(100m, account.UsdReserved);
     }

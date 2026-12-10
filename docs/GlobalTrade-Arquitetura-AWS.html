@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arquitetura e hospedagem na AWS · GlobalTrade-OMS</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; color: #152b3b; background: #eef4f6; }
+    body { margin: 0; }
+    .container { width: min(calc(100% - 2rem), 54rem); margin-inline: auto; }
+    header { background: #102b3e; color: #f3faff; padding: 2.5rem 0; }
+    header p { color: #d3e7f0; margin-bottom: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: .25rem 0 .75rem; }
+    main { padding: 1rem 0 2rem; }
+    section { background: #fff; border: 1px solid #c9d9df; border-radius: .75rem; margin-bottom: 1rem; padding: 1rem 1.25rem; }
+    h2 { font-size: 1.3rem; line-height: 1.2; margin: 0 0 .6rem; }
+    p, ol { margin: .5rem 0; }
+    li + li { margin-top: .3rem; }
+    dt { font-weight: 700; margin-top: .65rem; }
+    dd { margin: 0; }
+    code { color: #25465b; overflow-wrap: anywhere; }
+    a { color: #00566a; text-underline-offset: .15em; }
+    a:focus-visible { outline: 3px solid #a55800; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <p>GlobalTrade-OMS</p>
+      <h1>Arquitetura e hospedagem na AWS</h1>
+      <p>Como funciona a demonstração no Lightsail e como seria operar os contêineres em um serviço gerenciado.</p>
+    </div>
+  </header>
+  <main class="container">
+    <section>
+      <h2>Implantação da demonstração</h2>
+      <p>A demonstração usa uma instância de 2 GB do Amazon Lightsail, na região de Ohio (<code>us-east-2</code>), com IPv4 estático e um domínio DuckDNS. O Lightsail fornece a VM, o disco e a rede. Dentro da VM, o Docker Compose inicia Caddy, frontend, API, Worker, MySQL, MongoDB e RabbitMQ. Os bancos e o broker usam volumes persistentes do Docker.</p>
+      <p>A mesma VM hospeda os componentes da demonstração. O Lightsail também pode hospedar uma aplicação pequena em produção quando a capacidade e a disponibilidade dessa arquitetura atendem ao serviço. <a href="https://globaltrade-oms.duckdns.org/">Abrir a demonstração</a> · <a href="../deploy/lightsail/compose.yaml">Compose do Lightsail</a></p>
+    </section>
+    <section>
+      <h2>Caddy, Nginx e o caminho da requisição</h2>
+      <dl>
+        <dt>Caddy, entrada pública</dt>
+        <dd>Roda em um contêiner adicionado pelo Compose do projeto. Recebe as conexões nas portas 80 e 443, gerencia o HTTPS, valida o usuário e a senha e encaminha o tráfego ao Nginx. A autenticação usa o usuário e o hash da senha configurados no <code>.env</code> da VM.</dd>
+        <dt>Nginx, entrada do frontend</dt>
+        <dd>Entrega os arquivos do React e encaminha <code>/api/</code> e <code>/hubs/</code> para a API .NET. O caminho <code>/hubs/market</code> permite ao SignalR atualizar o painel em tempo real pelo mesmo domínio.</dd>
+      </dl>
+      <p><strong>Para abrir a tela</strong>, o caminho é navegador → Caddy → Nginx. <strong>Para consultar dados ou conectar o SignalR</strong>, o caminho é navegador → Caddy → Nginx → API .NET.</p>
+      <p><a href="../deploy/lightsail/Caddyfile">Configuração do Caddy</a> · <a href="../frontend/nginx.conf">Configuração do Nginx</a> · <a href="https://caddyserver.com/docs/automatic-https">HTTPS automático no Caddy</a></p>
+    </section>
+    <section>
+      <h2>O que fica com a AWS e com o cliente</h2>
+      <dl>
+        <dt>VM do Lightsail ou Amazon EC2</dt>
+        <dd>A AWS fornece a máquina virtual. O cliente cuida do sistema operacional, do Docker, das atualizações e dos serviços dentro da VM. O GlobalTrade-OMS usa esse modelo com Docker Compose.</dd>
+        <dt>Lightsail Container Service</dt>
+        <dd>O cliente publica as imagens e configura os recursos, a escala e o contêiner que recebe tráfego público. O serviço executa os contêineres e oferece um endereço HTTPS com balanceamento.</dd>
+        <dt>Amazon ECS com AWS Fargate</dt>
+        <dd>O ECS gerencia o ciclo de vida dos serviços e das tarefas. O Fargate fornece a capacidade para executar os contêineres. O cliente define imagens, limites de recursos, réplicas, rede, permissões, observabilidade e as regras de publicação.</dd>
+        <dt>Amazon EKS</dt>
+        <dd>A AWS gerencia o plano de controle do Kubernetes. É uma opção quando a equipe precisa usar Kubernetes e suas ferramentas.</dd>
+      </dl>
+      <p><a href="https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-containers.html">Lightsail Container Service</a> · <a href="https://aws.amazon.com/compare/ecs-and-fargate/">ECS e Fargate</a> · <a href="https://aws.amazon.com/compare/ecs-and-eks/">ECS e EKS</a></p>
+    </section>
+    <section>
+      <h2>Proposta gerenciada para o GlobalTrade-OMS</h2>
+      <p>A proposta usa ECS com Fargate para publicar frontend, API e Worker separadamente. Um Application Load Balancer receberia o tráfego web. O RDS hospedaria o MySQL, o Amazon MQ hospedaria o RabbitMQ e o MongoDB Atlas hospedaria a auditoria. A VM do Lightsail continua sendo a implantação da demonstração descrita neste guia.</p>
+      <p>O Kiro pode ajudar a revisar o deploy, analisar logs e escrever a infraestrutura em código. Para usar esses recursos no projeto, consulte o <a href="GlobalTrade-Manual-Kiro.html">manual do Kiro em português</a>.</p>
+    </section>
+    <section>
+      <h2>Publicação, acesso e verificação</h2>
+      <ol>
+        <li>Versione o código, os Dockerfiles, o Compose e as configurações de exemplo. Guarde o <code>.env</code> real, chaves SSH e credenciais AWS fora do Git. Os dados da demonstração permanecem nos volumes da VM.</li>
+        <li>Na publicação manual, transfira as novas imagens e atualize os serviços pelo Compose, preservando o <code>.env</code> e os volumes.</li>
+        <li>Rode <strong>Verificar demonstração no Lightsail</strong> no GitHub Actions. Ele abre o painel por HTTPS e consulta a conta demo sem criar ordens ou alterar saldos.</li>
+      </ol>
+      <p>Para divulgar o projeto, use o link da demo no README ou no LinkedIn e compartilhe a credencial do painel por mensagem privada. Os segredos do GitHub Actions são usados pela verificação automática. <a href="GlobalTrade-Verificacao-Lightsail.html">Guia da verificação</a> · <a href="https://github.com/Weiderson/GlobalTrade-OMS#demonstra%C3%A7%C3%A3o-online">README público</a></p>
+    </section>
+  </main>
+</body>
+</html>
