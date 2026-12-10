@@ -5,7 +5,8 @@ Base de um sistema de demonstração para negociação de ativos internacionais 
 ## Demonstração online
 
 [Abra a demonstração](https://globaltrade-oms.duckdns.org/) e me envie uma mensagem privada para solicitar o acesso. [Meu perfil no LinkedIn](https://www.linkedin.com/in/weiderson/)
-\n## Subir a aplicação completa no Windows
+
+## Subir a aplicação completa no Windows
 
 Com o Docker Desktop em execução e usando contêineres Linux, abra o PowerShell na raiz do projeto:
 
