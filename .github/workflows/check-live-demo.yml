@@ -1,0 +1,49 @@
+name: Verificar demonstração no Lightsail
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check-demo:
+    name: Consultar painel e conta demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verificar HTTPS e acesso à conta
+        shell: pwsh
+        env:
+          DEMO_ACCESS_USER: ${{ secrets.DEMO_ACCESS_USER }}
+          DEMO_ACCESS_PASSWORD: ${{ secrets.DEMO_ACCESS_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:DEMO_ACCESS_USER -or !$env:DEMO_ACCESS_PASSWORD) {
+            throw 'Configure os segredos DEMO_ACCESS_USER e DEMO_ACCESS_PASSWORD no GitHub Actions.'
+          }
+
+          $address = 'https://globaltrade-oms.duckdns.org'
+          $credentials = "$($env:DEMO_ACCESS_USER):$($env:DEMO_ACCESS_PASSWORD)"
+          $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($credentials))
+          $headers = @{ Authorization = "Basic $encoded" }
+
+          try {
+            $panel = Invoke-WebRequest -Uri "$address/" -Headers $headers -Method Get -MaximumRedirection 0 -TimeoutSec 15 -UseBasicParsing
+          } catch {
+            throw 'Falha ao abrir o painel por HTTPS com a credencial da demonstração.'
+          }
+          if ($panel.StatusCode -ne 200 -or $panel.Content -notmatch '<div\s+id="root"') {
+            throw 'A resposta do domínio não contém o HTML esperado do painel.'
+          }
+          Write-Output 'Painel disponível por HTTPS.'
+
+          $headers['X-Demo-Account'] = 'demo'
+          try {
+            $account = Invoke-RestMethod -Uri "$address/api/account" -Headers $headers -Method Get -MaximumRedirection 0 -TimeoutSec 15
+          } catch {
+            throw 'Falha ao consultar a conta demo pela API.'
+          }
+          if (!$account.id -or !$account.name -or $null -eq $account.usdAvailable) {
+            throw 'A API retornou um formato inesperado para a conta demo.'
+          }
+          Write-Output 'Conta demo disponível para consulta.'

@@ -2,6 +2,10 @@
 
 Base de um sistema de demonstração para negociação de ativos internacionais e câmbio de BRL para USD. O painel consulta a conta Investidor Demo e realiza câmbio simulado de BRL para USD e envia ordens de compra fracionadas, atualiza status e cotações via SignalR e consulta o histórico no MongoDB. A API cria a tabela e inicializa os saldos na primeira execução com MySQL. Os fluxos de negociação previstos estão em [Contratos](docs/CONTRACTS.md).
 
+## Demonstração online
+
+[Abra a demonstração](https://globaltrade-oms.duckdns.org/) e me envie uma mensagem privada para solicitar o acesso. [Meu perfil no LinkedIn](https://www.linkedin.com/in/weiderson/)
+
 ## Subir a aplicação completa no Windows
 
 Com o Docker Desktop em execução e usando contêineres Linux, abra o PowerShell na raiz do projeto:
