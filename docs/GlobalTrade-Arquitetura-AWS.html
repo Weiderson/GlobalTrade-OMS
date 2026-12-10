@@ -35,6 +35,7 @@
     <section>
       <h2>Implantação da demonstração</h2>
       <p>A demonstração usa uma instância de 2 GB do Amazon Lightsail, na região de Ohio (<code>us-east-2</code>), com IPv4 estático e um domínio DuckDNS. O Lightsail fornece a VM, o disco e a rede. Dentro da VM, o Docker Compose inicia Caddy, frontend, API, Worker, MySQL, MongoDB e RabbitMQ. Os bancos e o broker usam volumes persistentes do Docker.</p>
+      <p>Para administrar a VM, entre no console, selecione a instância da demonstração e abra a aba <strong>Connect</strong> (Conectar) para acessar o terminal SSH. <a href="https://lightsail.aws.amazon.com/">Abrir o console do Amazon Lightsail</a></p>
       <p>A mesma VM hospeda os componentes da demonstração. O Lightsail também pode hospedar uma aplicação pequena em produção quando a capacidade e a disponibilidade dessa arquitetura atendem ao serviço. <a href="https://globaltrade-oms.duckdns.org/">Abrir a demonstração</a> · <a href="../deploy/lightsail/compose.yaml">Compose do Lightsail</a></p>
     </section>
     <section>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Verificação da demonstração no Lightsail · GlobalTrade-OMS</title>
+  <title>Do pull request à demonstração no Lightsail · GlobalTrade-OMS</title>
   <style>
     :root { color-scheme: light; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; color: #152b3b; background: #eef4f6; }
     body { margin: 0; }
@@ -16,6 +16,8 @@
     h2 { font-size: 1.3rem; line-height: 1.2; margin: 0 0 .6rem; }
     p, ol, ul { margin: .5rem 0; }
     li + li { margin-top: .25rem; }
+    dt { font-weight: 700; margin-top: .65rem; }
+    dd { margin: 0; }
     code { color: #25465b; overflow-wrap: anywhere; }
     a { color: #00566a; text-underline-offset: .15em; }
     a:focus-visible { outline: 3px solid #a55800; outline-offset: 3px; }
@@ -25,18 +27,49 @@
   <header>
     <div class="container">
       <p>GlobalTrade-OMS</p>
-      <h1>Verificação da demonstração no Lightsail</h1>
-      <p>Teste de acesso ao ambiente publicado, executado manualmente pelo GitHub Actions.</p>
+      <h1>Do pull request à demonstração no Lightsail</h1>
+      <p>Como o GlobalTrade-OMS valida o código, publica uma revisão na AWS e verifica o ambiente que está no ar.</p>
     </div>
   </header>
   <main class="container">
     <section>
-      <h2>O que o teste verifica</h2>
+      <h2>Por que existem dois workflows</h2>
+      <dl>
+        <dt>CI</dt>
+        <dd>Valida o código candidato. Roda automaticamente nos pull requests e nos pushes para a <code>main</code>. Os jobs de backend, frontend e Compose compilam e testam partes do projeto em um ambiente temporário do GitHub. O job Compose sobe uma cópia da aplicação para verificar a integração entre os serviços. <a href="https://github.com/Weiderson/GlobalTrade-OMS/actions/runs/48599302603">Ver o CI aprovado para a revisão publicada</a></dd>
+        <dt>Verificar demonstração no Lightsail</dt>
+        <dd>Valida o acesso à aplicação que está no ar. O teste roda em uma máquina temporária do GitHub Actions e envia requisições HTTPS ao domínio público hospedado no Lightsail. A execução é manual e costuma ocorrer depois do deploy. <a href="https://github.com/Weiderson/GlobalTrade-OMS/actions/workflows/check-live-demo.yml">Abrir o workflow</a></dd>
+      </dl>
+    </section>
+    <section>
+      <h2>Branch, commit, pull request e deploy</h2>
+      <dl>
+        <dt>Branch <code>infra/aws</code></dt>
+        <dd>Reúne as alterações do projeto preparadas para a demonstração na AWS. A <code>main</code> é a branch principal do repositório.</dd>
+        <dt>Commit <code>a24d8b0</code></dt>
+        <dd>Identifica a revisão que incorporou a <code>main</code> na <code>infra/aws</code>. Dessa revisão vieram as imagens da API, do Worker e do frontend instaladas no Lightsail em 10 de dezembro de 2026. <a href="https://github.com/Weiderson/GlobalTrade-OMS/commit/a24d8b058b342c8c756b7dc41a4a231e0e880326">Abrir o commit</a></dd>
+        <dt>Pull request <code>#7</code></dt>
+        <dd>É a proposta de levar as mudanças da <code>infra/aws</code> para a <code>main</code>. O PR seguia aberto quando a revisão foi publicada no Lightsail. <a href="https://github.com/Weiderson/GlobalTrade-OMS/pull/7">Ver o estado atual do PR</a></dd>
+      </dl>
+      <p>A sincronização da branch aconteceu no sentido <code>main → infra/aws</code>. O PR propõe a integração no sentido <code>infra/aws → main</code>. O deploy foi uma operação separada, da <code>infra/aws</code> para a VM. Assim, a AWS pôde receber a versão antes do merge do PR.</p>
+    </section>
+    <section>
+      <h2>Ordem das etapas</h2>
+      <ol>
+        <li>Atualize a branch de trabalho com a <code>main</code>, envie as mudanças ao GitHub e confira o CI do PR.</li>
+        <li>Com o CI aprovado, compile as imagens da revisão escolhida, copie o pacote para a VM e atualize API, Worker e frontend pelo Docker Compose. Preserve o <code>.env</code> e os volumes. <a href="GlobalTrade-Arquitetura-AWS.html">Consultar a arquitetura e o acesso ao console</a></li>
+        <li>Rode a checagem do Lightsail e aproveite para conferir no painel a funcionalidade que motivou o deploy.</li>
+        <li>Conclua a revisão e faça o merge do PR na <code>main</code> quando a integração estiver aprovada. O merge atualiza a branch principal. A VM é atualizada em uma publicação separada.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>O que a checagem do Lightsail verifica</h2>
       <ol>
         <li>Abre o painel por HTTPS com o usuário e a senha da demonstração e verifica se a resposta é o HTML do painel.</li>
         <li>Consulta <code>GET /api/account</code> com a mesma credencial e verifica se a API retorna os dados esperados da conta demo.</li>
       </ol>
       <p>As requisições são apenas de leitura. O teste não cria ordens, não altera saldos e não publica versões.</p>
+      <p>Uma versão antiga também pode passar se o painel e a API estiverem respondendo. Para confirmar qual versão entrou no ar, compare as imagens instaladas com as da revisão esperada e confira a funcionalidade nova. Na publicação de <code>a24d8b0</code>, a verificação também confirmou a presença de <strong>Painel (React)</strong> no frontend e a leitura de uma auditoria existente.</p>
     </section>
     <section>
       <h2>Como executar após uma publicação</h2>
@@ -45,6 +78,7 @@
         <li>Clique em <strong>Run workflow</strong>, selecione a branch <code>main</code> e confirme a execução.</li>
         <li>Abra a execução e confira o resultado de <strong>Consultar painel e conta demo</strong>.</li>
       </ol>
+      <p>Selecionar <code>main</code> indica de qual branch o Actions carrega o workflow. O painel consultado continua sendo a versão instalada no Lightsail.</p>
       <p>O workflow lê <code>DEMO_ACCESS_USER</code> e <code>DEMO_ACCESS_PASSWORD</code> dos segredos do GitHub Actions. Se a credencial da demonstração mudar no Lightsail, atualize também esses segredos no GitHub.</p>
     </section>
     <section>
@@ -52,6 +86,7 @@
       <ul>
         <li><a href="https://github.com/Weiderson/GlobalTrade-OMS/actions/workflows/check-live-demo.yml">Executar a verificação no GitHub Actions</a></li>
         <li><a href="https://github.com/Weiderson/GlobalTrade-OMS/actions/runs/48592446510">Primeira execução bem-sucedida, em 10 de dezembro de 2026</a></li>
+        <li><a href="https://github.com/Weiderson/GlobalTrade-OMS/actions/runs/48605008916">Checagem aprovada após a publicação da revisão a24d8b0</a></li>
         <li><a href="https://globaltrade-oms.duckdns.org/">Abrir a demonstração no Lightsail</a></li>
         <li><a href="https://github.com/Weiderson/GlobalTrade-OMS#demonstra%C3%A7%C3%A3o-online">Acesso à demonstração no README</a></li>
       </ul>
