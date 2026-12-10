@@ -68,7 +68,8 @@ public sealed class MySqlOrderExecution(GlobalTradeDbContext db, TimeProvider cl
         }
 
         var now = clock.GetUtcNow();
-        var update = new OrderStatusChanged(Guid.NewGuid(), order.Id, order.AccountId, status, now, rejectionReason);
+        var update = new OrderStatusChanged(Guid.NewGuid(), order.Id, order.AccountId, status, now, rejectionReason,
+            message.Origin);
         db.ProcessedMessages.Add(new ProcessedMessage(message.MessageId, order.Id, now.UtcDateTime));
         db.OutboxMessages.Add(new OutboxMessage(update.MessageId, order.Id, OrderMessaging.StatusKey,
             JsonSerializer.Serialize(update, OrderMessaging.Json), now.UtcDateTime, null));

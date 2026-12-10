@@ -34,12 +34,25 @@ internal static class BuyOrderEndpoints
             return Task.FromResult(InvalidQuantity());
         }
 
+        string? origin = null;
+        if (httpRequest.Headers.TryGetValue("X-Order-Origin", out var values))
+        {
+            if (values.Count != 1 || values[0] != BuyOrders.WebPanelOrigin)
+            {
+                return Task.FromResult(Results.ValidationProblem(
+                    new Dictionary<string, string[]> { ["origin"] = ["Origem da ordem inválida."] },
+                    title: "Origem da ordem inválida."));
+            }
+
+            origin = values[0];
+        }
+
         var fingerprint = request.Symbol + ":" + request.Quantity.ToString("G29", CultureInfo.InvariantCulture);
         return requests.ExecuteAsync<OrderResponse>(httpRequest, "buy", fingerprint,
-            () => CreateOrderAsync(request, market, orders, clock, cancellationToken), AcceptOrder, cancellationToken);
+            () => CreateOrderAsync(request, origin, market, orders, clock, cancellationToken), AcceptOrder, cancellationToken);
     }
 
-    private static async Task<IResult> CreateOrderAsync(CreateOrderRequest request, IMarketDataProvider market,
+    private static async Task<IResult> CreateOrderAsync(CreateOrderRequest request, string? origin, IMarketDataProvider market,
         IBuyOrderStore orders, TimeProvider clock, CancellationToken cancellationToken)
     {
         var quote = await market.GetQuoteAsync(request.Symbol, cancellationToken);
@@ -50,7 +63,7 @@ internal static class BuyOrderEndpoints
 
         var order = new Order(Guid.NewGuid(), DemoAccount.Id, request.Symbol, request.Quantity,
             quote.PriceUsd, amount, OrderStatus.Pending, clock.GetUtcNow());
-        if (!await orders.TryCreateAsync(order, cancellationToken))
+        if (!await orders.TryCreateAsync(order, origin, cancellationToken))
         {
             return Results.Problem(title: "O saldo USD disponível não permite criar a ordem.", statusCode: 409);
         }
@@ -86,7 +99,7 @@ internal static class BuyOrderEndpoints
         {
             var entries = await audit.ListAsync(orderId, cancellationToken);
             return Results.Ok(entries.Select(entry => new OrderAuditEntryResponse(
-                entry.MessageId, entry.Status, entry.OccurredAt, entry.Reason)));
+                entry.MessageId, entry.Status, entry.OccurredAt, entry.Reason, entry.Origin)));
         }
         catch (Exception ex) when (ex is MongoException or TimeoutException)
         {

@@ -113,6 +113,7 @@ function Dashboard() {
             <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
               <dt className="text-sm text-slate-300">Saldo em reais</dt>
               <dd className="mt-1 text-xl font-semibold">{brl.format(account.brlBalance)}</dd>
+              <dd className="mt-1 text-sm text-slate-300">A conta demo repõe até R$ 10.000 quando o saldo fica abaixo de R$ 1.000.</dd>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
               <dt className="text-sm text-slate-300">Dólares disponíveis</dt>

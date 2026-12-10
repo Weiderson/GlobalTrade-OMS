@@ -38,7 +38,7 @@ public sealed class OrderAuditWorker(
     }
 
     private static OrderAuditLog FromOrderCreated(OrderCreated message) =>
-        new(message.OrderId, message.MessageId, OrderStatus.Pending, message.OccurredAt, null);
+        new(message.OrderId, message.MessageId, OrderStatus.Pending, message.OccurredAt, null, message.Origin);
 
     private static OrderAuditLog FromStatusChanged(OrderStatusChanged message)
     {
@@ -47,6 +47,7 @@ public sealed class OrderAuditWorker(
             throw new JsonException("Status final inválido.");
         }
 
-        return new OrderAuditLog(message.OrderId, message.MessageId, message.Status, message.OccurredAt, message.Reason);
+        return new OrderAuditLog(message.OrderId, message.MessageId, message.Status, message.OccurredAt, message.Reason,
+            message.Origin);
     }
 }

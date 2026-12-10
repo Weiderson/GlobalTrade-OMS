@@ -24,7 +24,7 @@ public sealed class GlobalTradeDbContext(DbContextOptions<GlobalTradeDbContext> 
         account.Property(entry => entry.UsdAvailable).HasPrecision(18, 2);
         account.Property(entry => entry.UsdReserved).HasPrecision(18, 2);
 
-        account.HasData(new Account(DemoAccount.Id, "Investidor Demo", 10_000m, 500m, 0m));
+        account.HasData(new Account(DemoAccount.Id, "Investidor Demo", DemoAccount.InitialBrlBalance, 500m, 0m));
 
         var order = builder.Entity<Order>();
         order.HasKey(entry => entry.Id);

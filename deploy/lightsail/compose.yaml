@@ -1,0 +1,38 @@
+x-lightsail-service: &lightsail-service
+  restart: unless-stopped
+  ports: !reset []
+
+services:
+  mysql:
+    <<: *lightsail-service
+  mongodb:
+    <<: *lightsail-service
+  rabbitmq:
+    <<: *lightsail-service
+  api:
+    <<: *lightsail-service
+  worker:
+    restart: unless-stopped
+  frontend:
+    <<: *lightsail-service
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      LIGHTSAIL_DOMAIN: ${LIGHTSAIL_DOMAIN:?informe o dominio do painel}
+      DEMO_AUTH_USER: ${DEMO_AUTH_USER:?informe o usuario da demonstracao}
+      DEMO_AUTH_PASSWORD_HASH: ${DEMO_AUTH_PASSWORD_HASH:?informe o hash da senha da demonstracao}
+    ports:
+      - "${LIGHTSAIL_HTTP_PORT:-80}:80"
+      - "${LIGHTSAIL_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/lightsail/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend: { condition: service_healthy }
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -67,6 +67,8 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<GlobalTradeDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<MySqlAccountRepository>()
+        .ReplenishLowDemoBalanceAsync(app.Lifetime.ApplicationStopping);
 }
 
 app.UseExceptionHandler();
