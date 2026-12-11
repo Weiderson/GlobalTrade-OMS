@@ -6,6 +6,10 @@ Base de um sistema de demonstração para negociação de ativos internacionais 
 
 [Abra a demonstração](https://globaltrade-oms.duckdns.org/) e me envie uma mensagem privada para solicitar o acesso. [Meu perfil no LinkedIn](https://www.linkedin.com/in/weiderson/)
 
+![Painel do GlobalTrade OMS com saldos, cotações, ordens e auditoria da última compra](docs/globaltrade-painel.png)
+
+*Captura do painel com dados de demonstração.*
+
 ## Subir a aplicação completa no Windows
 
 Com o Docker Desktop em execução e usando contêineres Linux, abra o PowerShell na raiz do projeto:
