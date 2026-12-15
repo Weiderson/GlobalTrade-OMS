@@ -119,9 +119,92 @@ jobs:
           account = json.loads(body)
           assert account["usdAvailable"] == 400 and account["usdReserved"] == 0
           PY
+
+      - name: Empacotar as imagens testadas
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          repositorio="${GITHUB_REPOSITORY,,}"
+          imagens=()
+
+          for servico in api worker frontend; do
+            container="$(docker compose ps -q "$servico")"
+            imagem_testada="$(docker inspect --type container --format '{{.Image}}' "$container")"
+            destino="ghcr.io/${repositorio}-${servico}:${GITHUB_SHA}"
+
+            docker image tag "$imagem_testada" "$destino"
+            imagens+=("$destino")
+          done
+
+          docker image save "${imagens[@]}" | gzip -1 > globaltrade-imagens.tar.gz
+
+      - name: Guardar o pacote para a publicação
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: globaltrade-imagens-testadas
+          path: globaltrade-imagens.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
       - name: Logs em caso de falha
         if: failure()
         run: docker compose logs --no-color
       - name: Remover serviços do teste
         if: always()
         run: docker compose down --volumes
+
+  publicar:
+    name: Publicar imagens no GHCR
+    needs: [backend, frontend, compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Baixar as imagens que passaram nos testes
+        uses: actions/download-artifact@v4
+        with:
+          name: globaltrade-imagens-testadas
+
+      - name: Entrar no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagens e preparar o Compose do deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          repositorio="${GITHUB_REPOSITORY,,}"
+          gzip -dc globaltrade-imagens.tar.gz | docker image load
+
+          printf 'services:\n' > compose.images.yaml
+
+          for servico in api worker frontend; do
+            imagem="ghcr.io/${repositorio}-${servico}"
+            resultado="$(docker image push "${imagem}:${GITHUB_SHA}")"
+            printf '%s\n' "$resultado"
+
+            digest="$(printf '%s\n' "$resultado" | awk '$2 == "digest:" { print $3 }')"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              printf 'Não foi possível obter o digest da imagem %s.\n' "$servico" >&2
+              exit 1
+            fi
+
+            printf '  %s:\n    build: !reset null\n    image: %s@%s\n' \
+              "$servico" "$imagem" "$digest" >> compose.images.yaml
+          done
+
+      - name: Disponibilizar o Compose do deploy
+        uses: actions/upload-artifact@v4
+        with:
+          name: globaltrade-compose-imagens
+          path: compose.images.yaml
+          if-no-files-found: error
