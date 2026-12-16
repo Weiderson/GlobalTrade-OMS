@@ -1,286 +1,188 @@
 <!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Inventário técnico do GlobalTrade-OMS: arquitetura, tecnologias, dependências e APIs.">
-<title>GlobalTrade-OMS · Inventário técnico</title>
-<style>
-  :root{color-scheme:light;--bg:#f1f5f1;--card:#fff;--ink:#172c2a;--muted:#455c57;--line:#cbdad2;--accent:#00614f;--soft:#e7f4ed;--dark:#102a27;--radius:18px;font:16px/1.55 "Segoe UI",system-ui,sans-serif}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink)}
-  .wrap{width:min(calc(100% - 2.5rem),1120px);margin-inline:auto}
-  header{background:var(--dark);color:#f2fcf8;padding:3.8rem 0 2.6rem}
-  header p{max-width:68ch;color:#cee4db;margin:.85rem 0 0}
-  .product{font-size:.83rem;font-weight:700;color:#a6ecd4;letter-spacing:.06em;text-transform:uppercase}
-  h1,h2,h3,p{margin:0}
-  h1,h2,h3{line-height:1.15;letter-spacing:-.023em}
-  h1{font-size:clamp(2.35rem,6vw,4.7rem);margin-top:.5rem}
-  h2{font-size:clamp(1.65rem,3vw,2.35rem);margin-bottom:.6rem}
-  h3{font-size:1.14rem;margin-bottom:.45rem}
-  nav{margin-top:1.65rem;display:flex;flex-wrap:wrap;gap:.55rem}
-  nav a{color:#e3f4ed;border:1px solid #53766a;padding:.32rem .65rem;border-radius:8px;font-size:.9rem;text-decoration:none}
-  nav a:hover,nav a:focus-visible{background:#245247}
-  main{padding-block:1.75rem 3rem}
-  section{scroll-margin-top:1rem;margin-bottom:1.35rem}
-  .card{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:clamp(1rem,3vw,2rem)}
-  .sub{color:var(--muted);max-width:78ch}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.85rem;margin-top:1rem}
-  .grid article{padding:1rem;border:1px solid var(--line);border-radius:12px}
-  .grid p{font-size:.95rem;color:var(--muted)}
-  .status{display:inline-flex;margin:.75rem 0 1rem;background:var(--soft);color:var(--accent);border-radius:8px;padding:.28rem .6rem;font-size:.86rem;font-weight:650}
-  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin:.55rem 0 .8rem;padding:0;list-style:none}
-  .flow li{font-size:.93rem;display:flex;align-items:center;gap:.45rem}
-  .flow strong{padding:.48rem .6rem;background:var(--soft);border-radius:7px;color:#164b3c}
-  .flow li:not(:last-child)::after{content:"→";color:var(--accent);font-weight:800}
-  .flows{display:grid;gap:.5rem;margin-top:1rem}
-  a{color:var(--accent);text-underline-offset:.16em}
-  a:hover{text-decoration-thickness:2px}
-  :focus-visible{outline:3px solid #ac5900;outline-offset:3px}
-  code{font:.88em Consolas,"Courier New",monospace;overflow-wrap:anywhere}
-  :not(pre)>code{background:#edf3ef;padding:.1em .2em;border-radius:4px}
-  pre{background:#112d28;color:#e6faf1;padding:.8rem 1rem;margin:.75rem 0;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}
-  dl{margin:0}
-  .facts{margin:.75rem 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:.8rem}
-  .facts div{border-top:1px solid var(--line);padding-top:.55rem;min-width:0}
-  dt{font-weight:700}
-  dd{margin:.2rem 0 0;color:var(--muted)}
-  .note{border-left:4px solid var(--accent);padding:.55rem .8rem;background:var(--soft);margin-top:.9rem;color:#24483d}
-  table{border-collapse:collapse;width:100%;margin-top:1rem;font-size:.92rem}
-  caption{text-align:left;color:var(--muted);margin-bottom:.45rem;font-size:.91rem}
-  th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:.56rem .6rem;overflow-wrap:anywhere}
-  th{background:#edf4ef}
-  tbody th{background:transparent}
-  tr:last-child td,tr:last-child th{border-bottom:0}
-  .filters{display:grid;grid-template-columns:2fr 1fr;gap:.7rem;margin:.95rem 0 .35rem;align-items:end}
-  .filters label{font-size:.9rem;font-weight:650;display:block}
-  input,select,button{font:inherit}
-  input,select{width:100%;border:1px solid #a7bcb0;border-radius:8px;padding:.5rem .6rem;color:var(--ink);background:white;margin-top:.2rem}
-  output{color:var(--muted);font-size:.9rem}
-  .source{font-size:.86rem;margin-top:.75rem;color:var(--muted)}
-  .source a{display:inline-block;margin-right:.65rem}
-  footer{color:var(--muted);border-top:1px solid var(--line);padding-block:.9rem 1.6rem;font-size:.86rem}
-  [hidden]{display:none!important}
-  @media(max-width:690px){
-    header{padding:2.25rem 0 1.5rem}
-    .wrap{width:calc(100% - 1.25rem)}
-    .facts,.filters{grid-template-columns:1fr}
-    #tecnologias thead,#dependencias thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    #tecnologias tr,#dependencias tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding:.3rem 0}
-    #tecnologias td,#tecnologias tbody th,#dependencias td,#dependencias tbody th{border:0;padding:.25rem .2rem}
-    #tecnologias td:last-child,#dependencias td:last-child{grid-column:1/-1;color:var(--muted)}
-  }
-  @media print{
-    :root{font-size:11pt}
-    header{background:white;color:black;padding:.4rem 0}
-    header p,.product{color:var(--ink)}
-    body{background:white}
-    .wrap{width:100%}
-    nav,.filters,output{display:none!important}
-    .card{padding:.7rem}
-    tr{break-inside:avoid}
-  }
-</style>
-</head>
-<body>
-<header>
-  <div class="wrap">
-    <p class="product">GlobalTrade-OMS</p>
-    <h1>Inventário técnico</h1>
-    <p>Como o painel, a API, o Worker e os serviços de dados trabalham juntos. Inclui a origem das cotações, as rotas internas e as versões declaradas no projeto.</p>
-    <nav aria-label="Seções do inventário">
-      <a href="#arquitetura">Arquitetura</a><a href="#integracao">API externa</a><a href="#tecnologias">Tecnologias</a><a href="#api-local">API interna</a><a href="#execucao">Execução e testes</a><a href="#dependencias">Dependências</a>
-    </nav>
-  </div>
-</header>
-<main class="wrap">
-  <section class="card" id="arquitetura" aria-labelledby="arquitetura-titulo">
-    <h2 id="arquitetura-titulo">Como o sistema funciona</h2>
-    <p class="sub">A demonstração converte BRL em USD com taxa fixa simulada e processa ordens fracionadas em segundo plano. A solução .NET separa domínio, casos de uso, infraestrutura, API e Worker.</p>
-    <div class="flows">
-      <div>
-        <h3>Da compra até o painel</h3>
-        <ol class="flow" aria-label="Fluxo da ordem">
-          <li><strong>React</strong></li><li><strong>API .NET</strong></li><li><strong>MySQL e outbox</strong></li><li><strong>RabbitMQ</strong></li><li><strong>Worker</strong></li><li><strong>API / SignalR</strong></li><li><strong>Painel</strong></li>
-        </ol>
-        <p class="sub">A API reserva USD e grava a ordem com o evento na mesma transação. O Worker publica a outbox, processa a ordem e registra o evento final. Uma fila de auditoria alimenta o MongoDB em paralelo.</p>
-      </div>
-      <div>
-        <h3>Do preço até o painel</h3>
-        <ol class="flow" aria-label="Fluxo da cotação">
-          <li><strong>Simulador ou Finnhub</strong></li><li><strong>Worker</strong></li><li><strong>RabbitMQ</strong></li><li><strong>API / SignalR</strong></li><li><strong>Painel</strong></li>
-        </ol>
-        <p class="sub">O Worker publica as cotações disponíveis a cada 3 segundos. O painel recebe preço, horário e indicação da origem. A frequência de publicação é diferente da frequência de consulta ao provedor.</p>
-      </div>
-    </div>
-    <div class="grid">
-      <article><h3>Reserva de saldo</h3><p>A criação da ordem só reserva fundos se houver saldo disponível. A execução consome a reserva e uma rejeição de negócio devolve o valor.</p></article>
-      <article><h3>Outbox e idempotência</h3><p>O MySQL guarda eventos a publicar e IDs já processados. A entrega repetida de uma mensagem preserva o saldo e a posição.</p></article>
-      <article><h3>Retry e filas de falha</h3><p>Polly aplica novas tentativas com espera exponencial. Mensagens de ordem que esgotam as tentativas podem ir à DLQ da fila correspondente.</p></article>
-    </div>
-    <p class="source">Código e contratos <a href="../GlobalTrade.slnx">GlobalTrade.slnx</a><a href="CONTRACTS.md">CONTRACTS.md</a><a href="../src/GlobalTrade.Worker/OrderWorker.cs">OrderWorker.cs</a></p>
-  </section>
-
-  <section class="card" id="integracao" aria-labelledby="integracao-titulo">
-    <h2 id="integracao-titulo">API externa · Finnhub</h2>
-    <p class="sub">A Finnhub é a única API externa chamada pelo código da aplicação identificado nesta leitura. Ela fornece preços para as ordens simuladas. O câmbio BRL → USD usa uma taxa simulada própria.</p>
-    <p class="status">Configuração local na inspeção · cotações simuladas por padrão</p>
-    <pre><code>GET https://finnhub.io/api/v1/quote?symbol=AAPL</code></pre>
-    <dl class="facts">
-      <div><dt>Quem consulta</dt><dd>A API seleciona a cotação para a ordem. O Worker consulta as cotações usadas nas atualizações do painel.</dd></div>
-      <div><dt>Autenticação</dt><dd>O backend envia a chave no cabeçalho <code>X-Finnhub-Token</code>.</dd></div>
-      <div><dt>Configuração</dt><dd><code>MarketData__UseExternalApi</code> e <code>MarketData__ApiKey</code> no <code>.env</code> do Compose.</dd></div>
-      <div><dt>Timeout e cache</dt><dd>2 segundos por consulta. Cache local de 15 segundos por ativo e por processo, inclusive após fallback.</dd></div>
-      <div><dt>Resposta</dt><dd>O preço é lido do campo <code>c</code> e o horário do campo <code>t</code>. O backend valida os dados antes de usá-los.</dd></div>
-      <div><dt>Fallback</dt><dd>Falha HTTP, timeout, resposta inválida ou chave ausente fazem o sistema usar o simulador.</dd></div>
-    </dl>
-    <p class="note"><strong>Links da página Sobre</strong> GitHub e LinkedIn são links para perfis. NuGet, npm e os registries de contêineres servem à instalação e ao build. A aplicação usa a Finnhub como provedor externo de preços.</p>
-    <p class="source">Referências <a href="../src/GlobalTrade.Infrastructure/ExternalMarketDataProvider.cs">ExternalMarketDataProvider.cs</a><a href="../src/GlobalTrade.Infrastructure/ResilientMarketDataProvider.cs">ResilientMarketDataProvider.cs</a><a href="https://finnhub.io/docs/api#quote">Referência da Finnhub</a></p>
-  </section>
-
-  <section class="card" id="tecnologias" aria-labelledby="tecnologias-titulo">
-    <h2 id="tecnologias-titulo">Tecnologias por camada</h2>
-    <p class="sub">Busque por nome, camada ou função. As versões do frontend e dos pacotes NuGet estão no inventário de dependências mais abaixo.</p>
-    <div class="filters" hidden>
-      <label>Buscar tecnologia<input id="busca" type="search" placeholder="Ex.: RabbitMQ, testes, cotações"></label>
-      <label>Camada<select id="camada"><option value="">Todas as camadas</option><option>Back-end</option><option>Dados</option><option>Frontend</option><option>Infraestrutura</option><option>Mensageria e tempo real</option><option>Resiliência</option><option>Testes e entrega</option></select></label>
-    </div>
-    <output id="quantidade" aria-live="polite"></output>
-    <table id="tabela-tecnologias">
-      <thead><tr><th scope="col">Tecnologia</th><th scope="col">Camada</th><th scope="col">Uso no GlobalTrade</th></tr></thead>
-      <tbody><tr data-layer="Back-end"><th scope="row">C# e .NET 10</th><td>Back-end</td><td>Linguagem e runtime comuns à API, Worker, domínio, casos de uso, infraestrutura e testes.</td></tr>
-<tr data-layer="Back-end"><th scope="row">ASP.NET Core Minimal APIs</th><td>Back-end</td><td>Rotas REST, composição de serviços e filtros da conta demo. A API usa injeção de dependências e Problem Details.</td></tr>
-<tr data-layer="Back-end"><th scope="row">Generic Host e BackgroundService</th><td>Back-end</td><td>Executam os serviços de ordens, geração de cotações, auditoria e relay de eventos.</td></tr>
-<tr data-layer="Back-end"><th scope="row">Swagger UI e OpenAPI</th><td>Back-end</td><td>Swashbuckle publica a interface que permite testar os endpoints e o contrato JSON da API.</td></tr>
-<tr data-layer="Back-end"><th scope="row">HttpClientFactory e System.Text.Json</th><td>Back-end</td><td>Cliente HTTP para a Finnhub e serialização de contratos e mensagens JSON.</td></tr>
-<tr data-layer="Back-end"><th scope="row">Microsoft.Extensions.Logging</th><td>Back-end</td><td>Logs da API e do Worker. Os fluxos de ordens usam escopos e campos estruturados.</td></tr>
-<tr data-layer="Frontend"><th scope="row">React e React DOM 19</th><td>Frontend</td><td>SPA do painel, formulário de câmbio, boleta de ordens, auditoria e página Sobre.</td></tr>
-<tr data-layer="Frontend"><th scope="row">TypeScript 5.9</th><td>Frontend</td><td>Tipagem do código e checagem estática antes do build. Alvo do compilador: ES2022.</td></tr>
-<tr data-layer="Frontend"><th scope="row">Vite 6 e plugin React</th><td>Frontend</td><td>Servidor de desenvolvimento, proxy local e geração dos arquivos estáticos do painel.</td></tr>
-<tr data-layer="Frontend"><th scope="row">Tailwind CSS 3, PostCSS e Autoprefixer</th><td>Frontend</td><td>Estilos utilitários, processamento CSS e compatibilidade de prefixos.</td></tr>
-<tr data-layer="Frontend"><th scope="row">HTML, CSS e APIs do navegador</th><td>Frontend</td><td>Interface semântica, Fetch para REST, Intl para moeda e AbortController para cancelar a leitura inicial.</td></tr>
-<tr data-layer="Frontend"><th scope="row">Lucide React</th><td>Frontend</td><td>Ícones dos controles do painel e da navegação.</td></tr>
-<tr data-layer="Frontend"><th scope="row">Node.js 20 e npm</th><td>Frontend</td><td>Ambiente de build do frontend na CI e na imagem Docker. As versões resolvidas ficam no package-lock.</td></tr>
-<tr data-layer="Dados"><th scope="row">MySQL 8.4 e InnoDB</th><td>Dados</td><td>Saldo, posições, ordens, outbox e controle de mensagens processadas em transações relacionais.</td></tr>
-<tr data-layer="Dados"><th scope="row">Entity Framework Core 10</th><td>Dados</td><td>DbContext, mapeamento, queries e migrações. O provider MySql.EntityFrameworkCore conecta a aplicação ao MySQL.</td></tr>
-<tr data-layer="Dados"><th scope="row">MongoDB 8.0 e MongoDB.Driver</th><td>Dados</td><td>Histórico NoSQL na coleção order_audit. Cada evento de auditoria usa MessageId como chave idempotente.</td></tr>
-<tr data-layer="Mensageria e tempo real"><th scope="row">RabbitMQ 4 e RabbitMQ.Client</th><td>Mensageria e tempo real</td><td>Broker AMQP para execução, status, auditoria, cotações e filas de falha. As ordens usam confirmação de publicação.</td></tr>
-<tr data-layer="Mensageria e tempo real"><th scope="row">ASP.NET Core SignalR e cliente JavaScript</th><td>Mensageria e tempo real</td><td>Envio de preços e status ao painel com reconexão e atualização posterior de saldo e ordens por REST.</td></tr>
-<tr data-layer="Mensageria e tempo real"><th scope="row">WebSocket</th><td>Mensageria e tempo real</td><td>Transporte do Hub com upgrade encaminhado pelo Nginx e verificado no smoke test.</td></tr>
-<tr data-layer="Resiliência"><th scope="row">Polly e Microsoft.Extensions.Resilience</th><td>Resiliência</td><td>Timeout no provedor de preços e retentativas exponenciais no processamento de mensagens.</td></tr>
-<tr data-layer="Resiliência"><th scope="row">Cache em memória por ativo</th><td>Resiliência</td><td>Reutiliza por 15 segundos a última cotação externa ou o resultado do fallback. O cache fica em cada processo.</td></tr>
-<tr data-layer="Infraestrutura"><th scope="row">Docker e Docker Compose</th><td>Infraestrutura</td><td>Imagens multi-stage e orquestração de API, Worker, frontend, MySQL, MongoDB e RabbitMQ.</td></tr>
-<tr data-layer="Infraestrutura"><th scope="row">Nginx 1.28 Alpine</th><td>Infraestrutura</td><td>Serve a SPA e atua como proxy reverso da API e do SignalR na mesma origem.</td></tr>
-<tr data-layer="Infraestrutura"><th scope="row">Health checks, curl e wget</th><td>Infraestrutura</td><td>O Compose aguarda serviços saudáveis. A API expõe /health; o health check dela verifica MySQL.</td></tr>
-<tr data-layer="Testes e entrega"><th scope="row">Git e GitHub Actions</th><td>Testes e entrega</td><td>Versionamento e CI de build, testes unitários e de integração, frontend e demonstração via Compose.</td></tr>
-<tr data-layer="Testes e entrega"><th scope="row">xUnit, Test SDK e runner Visual Studio</th><td>Testes e entrega</td><td>Executam os testes de regras de negócio, respostas da API, integração de dados e resiliência.</td></tr>
-<tr data-layer="Testes e entrega"><th scope="row">Microsoft.AspNetCore.Mvc.Testing</th><td>Testes e entrega</td><td>Hospeda a API da aplicação em testes de integração.</td></tr>
-<tr data-layer="Testes e entrega"><th scope="row">Python e biblioteca padrão</th><td>Testes e entrega</td><td>Smoke test da CI para HTTP, handshake WebSocket, ordem, auditoria e saldo.</td></tr></tbody>
-    </table>
-    <p id="sem-resultados" class="note" hidden>Nenhuma tecnologia corresponde a esses filtros.</p>
-  </section>
-
-  <section class="card" id="api-local" aria-labelledby="api-local-titulo">
-    <h2 id="api-local-titulo">Interfaces da aplicação</h2>
-    <p class="sub">O frontend consulta a API REST e se conecta ao Hub do SignalR. O Nginx serve o painel e encaminha <code>/api</code> e <code>/hubs</code> à API, preservando o upgrade WebSocket.</p>
-    <table>
-      <thead><tr><th scope="col">Método</th><th scope="col">Rota</th><th scope="col">Finalidade</th></tr></thead>
-      <tbody><tr><th scope="row">GET</th><td><code>/api/account</code></td><td>Consulta a conta demo, o saldo BRL e o USD disponível e reservado.</td></tr>
-<tr><th scope="row">POST</th><td><code>/api/exchanges</code></td><td>Converte reais em dólares com a taxa simulada e o spread do projeto.</td></tr>
-<tr><th scope="row">POST</th><td><code>/api/orders</code></td><td>Reserva USD e cria uma ordem pendente. Retorna 202 Accepted.</td></tr>
-<tr><th scope="row">GET</th><td><code>/api/orders</code></td><td>Lista as ordens da conta demo.</td></tr>
-<tr><th scope="row">GET</th><td><code>/api/orders/{orderId}</code></td><td>Consulta uma ordem da conta.</td></tr>
-<tr><th scope="row">GET</th><td><code>/api/orders/{orderId}/audit</code></td><td>Consulta a linha do tempo da ordem no MongoDB.</td></tr>
-<tr><th scope="row">Hub</th><td><code>/hubs/market</code></td><td>Entrega cotações e mudanças de status.</td></tr>
-<tr><th scope="row">GET</th><td><code>/health</code></td><td>Verifica a saúde da API e a conexão com MySQL.</td></tr>
-<tr><th scope="row">GET</th><td><code>/swagger/index.html</code></td><td>Abre a interface Swagger da API.</td></tr>
-<tr><th scope="row">GET</th><td><code>/swagger/v1/swagger.json</code></td><td>Entrega o documento OpenAPI.</td></tr></tbody>
-    </table>
-    <p class="note">As rotas de negócio usam <code>X-Demo-Account: demo</code>. No Hub, a conta é identificada por <code>demoAccount=demo</code>. Os eventos enviados ao painel são <code>MarketQuoteUpdated</code> e <code>OrderStatusChanged</code>.</p>
-    <p class="source">Fontes <a href="CONTRACTS.md">CONTRACTS.md</a><a href="../frontend/nginx.conf">nginx.conf</a></p>
-  </section>
-
-  <section class="card" id="execucao" aria-labelledby="execucao-titulo">
-    <h2 id="execucao-titulo">Execução, testes e operação</h2>
-    <div class="grid">
-      <article><h3>Docker Compose</h3><p>Seis serviços, com builds multi-stage, volumes para MySQL, MongoDB e RabbitMQ e condições de saúde para a ordem de subida.</p></article>
-      <article><h3>GitHub Actions</h3><p>Três jobs no Ubuntu: build e testes .NET, build do frontend e verificação da stack Compose.</p></article>
-      <article><h3>Testes automatizados</h3><p>xUnit no backend. A CI usa bancos de teste isolados. Um script Python da CI verifica HTTP, upgrade WebSocket, execução de uma ordem e auditoria.</p></article>
-    </div>
-    <table>
-      <caption>Portas publicadas no loopback conforme a configuração local inspecionada.</caption>
-      <thead><tr><th scope="col">Serviço</th><th scope="col">Porta local</th><th scope="col">Verificação ou acesso</th></tr></thead>
-      <tbody><tr><th scope="row">Painel React / Nginx</th><td>5173</td><td>Interface web e proxy para /api e /hubs.</td></tr>
-<tr><th scope="row">API .NET</th><td>8080</td><td>API, Swagger e /health.</td></tr>
-<tr><th scope="row">MySQL</th><td>3306</td><td>Conexão à base relacional.</td></tr>
-<tr><th scope="row">MongoDB</th><td>27017</td><td>Conexão à base de auditoria.</td></tr>
-<tr><th scope="row">RabbitMQ</th><td>5672</td><td>Mensageria AMQP.</td></tr>
-<tr><th scope="row">Painel do RabbitMQ</th><td>15672</td><td>Interface de administração do broker.</td></tr>
-<tr><th scope="row">Worker .NET</th><td>—</td><td>Serviço de fundo sem porta HTTP publicada.</td></tr></tbody>
-    </table>
-    <p class="source">Fontes <a href="../compose.yaml">compose.yaml</a><a href="../.github/workflows/ci.yml">ci.yml</a><a href="../README.md">README.md</a></p>
-  </section>
-
-  <section class="card" id="dependencias" aria-labelledby="dependencias-titulo">
-    <h2 id="dependencias-titulo">Dependências diretas</h2>
-    <p class="sub">As versões NuGet são as declaradas nos projetos .NET. As do npm são as versões resolvidas no <code>package-lock.json</code>. O inventário cobre as dependências diretas, os componentes da plataforma e os serviços do Compose.</p>
-    <table>
-      <thead><tr><th scope="col">Pacote</th><th scope="col">Versão</th><th scope="col">Projeto ou uso</th></tr></thead>
-      <tbody><tr><th scope="row"><code>Microsoft.AspNetCore.Mvc.Testing</code></th><td><code>10.0.12</code></td><td>GlobalTrade.IntegrationTests</td></tr>
-<tr><th scope="row"><code>Microsoft.EntityFrameworkCore.Design</code></th><td><code>10.0.12</code></td><td>GlobalTrade.Api</td></tr>
-<tr><th scope="row"><code>Microsoft.Extensions.Hosting</code></th><td><code>10.0.0</code></td><td>GlobalTrade.Worker</td></tr>
-<tr><th scope="row"><code>Microsoft.Extensions.Hosting.Abstractions</code></th><td><code>10.0.0</code></td><td>GlobalTrade.Infrastructure</td></tr>
-<tr><th scope="row"><code>Microsoft.Extensions.Http</code></th><td><code>10.0.0</code></td><td>GlobalTrade.Infrastructure</td></tr>
-<tr><th scope="row"><code>Microsoft.Extensions.Resilience</code></th><td><code>10.11.1</code></td><td>GlobalTrade.Infrastructure</td></tr>
-<tr><th scope="row"><code>Microsoft.NET.Test.Sdk</code></th><td><code>17.14.1</code></td><td>GlobalTrade.IntegrationTests, GlobalTrade.UnitTests</td></tr>
-<tr><th scope="row"><code>MongoDB.Driver</code></th><td><code>3.14.1</code></td><td>GlobalTrade.Infrastructure</td></tr>
-<tr><th scope="row"><code>MySql.EntityFrameworkCore</code></th><td><code>10.0.12</code></td><td>GlobalTrade.Infrastructure</td></tr>
-<tr><th scope="row"><code>RabbitMQ.Client</code></th><td><code>7.3.0</code></td><td>GlobalTrade.Infrastructure</td></tr>
-<tr><th scope="row"><code>Swashbuckle.AspNetCore</code></th><td><code>11.0.1</code></td><td>GlobalTrade.Api</td></tr>
-<tr><th scope="row"><code>xunit</code></th><td><code>2.9.3</code></td><td>GlobalTrade.IntegrationTests, GlobalTrade.UnitTests</td></tr>
-<tr><th scope="row"><code>xunit.runner.visualstudio</code></th><td><code>3.1.5</code></td><td>GlobalTrade.IntegrationTests, GlobalTrade.UnitTests</td></tr>
-<tr><th scope="row"><code>@microsoft/signalr</code></th><td><code>10.0.11</code></td><td>Frontend · execução</td></tr>
-<tr><th scope="row"><code>lucide-react</code></th><td><code>0.468.0</code></td><td>Frontend · execução</td></tr>
-<tr><th scope="row"><code>react</code></th><td><code>19.3.1</code></td><td>Frontend · execução</td></tr>
-<tr><th scope="row"><code>react-dom</code></th><td><code>19.3.1</code></td><td>Frontend · execução</td></tr>
-<tr><th scope="row"><code>@types/react</code></th><td><code>19.3.3</code></td><td>Frontend · desenvolvimento e build</td></tr>
-<tr><th scope="row"><code>@types/react-dom</code></th><td><code>19.3.0</code></td><td>Frontend · desenvolvimento e build</td></tr>
-<tr><th scope="row"><code>@vitejs/plugin-react</code></th><td><code>4.7.0</code></td><td>Frontend · desenvolvimento e build</td></tr>
-<tr><th scope="row"><code>autoprefixer</code></th><td><code>10.7.1</code></td><td>Frontend · desenvolvimento e build</td></tr>
-<tr><th scope="row"><code>postcss</code></th><td><code>8.5.34</code></td><td>Frontend · desenvolvimento e build</td></tr>
-<tr><th scope="row"><code>tailwindcss</code></th><td><code>3.4.19</code></td><td>Frontend · desenvolvimento e build</td></tr>
-<tr><th scope="row"><code>typescript</code></th><td><code>5.9.3</code></td><td>Frontend · desenvolvimento e build</td></tr>
-<tr><th scope="row"><code>vite</code></th><td><code>6.4.6</code></td><td>Frontend · desenvolvimento e build</td></tr></tbody>
-    </table>
-    <p class="source">Fontes <a href="../frontend/package.json">package.json</a><a href="../frontend/package-lock.json">package-lock.json</a><a href="../src/GlobalTrade.Infrastructure/GlobalTrade.Infrastructure.csproj">Infraestrutura .csproj</a></p>
-  </section>
-</main>
-<footer><div class="wrap">Inventário do código e da configuração local do GlobalTrade-OMS · Referência Git <code>78c29bb</code> · 9 de dezembro de 2026</div></footer>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventário técnico · GlobalTrade OMS</title>
+<style>*{box-sizing:border-box}html{scroll-padding-top:2rem}body{margin:0;background:#091321;color:#d5e1ed;font:16px/1.65 system-ui,sans-serif}main,header,footer{width:min(1080px,92%);margin:auto}header,footer{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding:24px 0}header{border-bottom:1px solid #294056}header b,small{letter-spacing:.13em;font-size:13px;color:#8be5cf}a{color:#75dcca;text-underline-offset:4px}a:hover{color:white}h1,h2,h3,strong{color:#f4f8ff;line-height:1.25}h1{margin:46px 0 8px;letter-spacing:-.045em;font-size:clamp(36px,6vw,65px)}h1+p strong{color:#9fbbd0;font-weight:500}h1+p+p{font-size:19px;max-width:820px}h2{font-size:clamp(23px,3vw,30px);margin:0 0 18px}h3{margin:28px 0 8px}p,li,td,code{overflow-wrap:anywhere}li{padding:0 0 .6em .4em}li::marker{color:#73dfbf;font-weight:bold}section{margin:20px 0;padding:clamp(16px,3vw,34px);background:#101f32;border:1px solid #233952;border-radius:16px}section p:last-child{margin-bottom:0}nav,.flow{display:flex;align-items:center;flex-wrap:wrap;gap:10px}nav{margin:30px 0}nav a,.flow b{display:block;background:#173346;color:#a1f4e0;border-radius:8px;padding:7px 12px;font-size:14px;text-decoration:none}nav a:hover{background:#21506a}table{border-collapse:collapse;width:100%;font-size:15px}th,td{border-bottom:1px solid #2e4359;text-align:left;padding:13px 12px;vertical-align:top}th{color:#a1c7e8;background:#182e44}td:first-child{color:#fbfcff;font-weight:600}code{font: .92em/1.6 Consolas,monospace;color:#a4d9ff}pre,figure{background:#081521;border-radius:10px;margin:16px 0;padding:20px}pre{white-space:pre-wrap}figcaption{font-weight:600;color:#aac8e1;font-size:14px;margin-bottom:10px}.flow{gap:7px}.flow i{color:#a2b7cb;font-style:normal}.high{color:#ffc598}.medium{color:#98cfff}input{width:100%;padding:12px;border:1px solid #467085;border-radius:6px;background:#081521;color:white;font:inherit;margin:6px 0 14px}
+@media(max-width:680px){table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(100%)}td{border:0;padding:5px 0}td:before{content:attr(data-label);display:block;color:#91abc3;font-size:12px}tr[hidden]{display:none}tr{padding:10px 0;border-bottom:1px solid #32516b}.flow{flex-direction:column;align-items:stretch;text-align:center}.flow i{transform:rotate(90deg)}}
+@media print{body,section,pre,figure,th,.flow b{background:white;color:black}*{color:black!important}nav,header,.filter,footer{display:none}section{border:none;padding:0}tr,figure,p{break-inside:avoid}h2{break-after:avoid}}</style></head>
+<body id="top"><header><b>GLOBALTRADE / OMS</b><a href="GlobalTrade-Auditoria.html">Auditoria técnica →</a></header>
+<main><h1 id="inventario-tecnico">Inventário técnico</h1>
+<p><strong>GlobalTrade OMS · Revisão de 16/12/2026 · Código <code>7e85d3e</code></strong></p>
+<p>O GlobalTrade simula câmbio de reais para dólares e compras fracionadas de ativos internacionais. A API confirma o câmbio na mesma requisição. Para compras, reserva o saldo e devolve HTTP 202. O painel acompanha o resultado da execução em segundo plano.</p>
+<nav aria-label='Seções'><a href="#arquitetura-da-aplicacao">Arquitetura da aplicação</a> <a href="#componentes-e-versoes">Componentes e versões</a> <a href="#cotacoes-e-cambio">Cotações e câmbio</a> <a href="#interfaces-e-diagnostico">Interfaces e diagnóstico</a> <a href="#da-revisao-a-publicacao">Da revisão à publicação</a> <a href="#execucao-local-e-testes">Execução local e testes</a></nav><section><h2 id="arquitetura-da-aplicacao">Arquitetura da aplicação</h2>
+<figure><figcaption>01 · Aceitação da compra</figcaption><div class="flow"><b>React</b><i>→</i><b>API</b><i>→</i><b>MySQL · reserva e outbox</b></div></figure>
+<figure><figcaption>02 · Processamento assíncrono</figcaption><div class="flow"><b>Outbox</b><i>→</i><b>Worker</b><i>→</i><b>RabbitMQ</b><i>→</i><b>Consumidores do Worker</b></div><p>Execução → MySQL · Auditoria → MongoDB · Status → RabbitMQ</p></figure>
+<figure><figcaption>03 · Atualização do painel</figcaption><div class="flow"><b>RabbitMQ</b><i>→</i><b>API</b><i>→</i><b>SignalR</b><i>→</i><b>React</b></div><p>Ao abrir uma ordem, o painel solicita à API a linha do tempo armazenada no MongoDB.</p></figure>
+<h3 id="da-compra-a-auditoria">Da compra à auditoria</h3>
+<ol>
+<li>O painel envia símbolo, quantidade e uma chave de idempotência. A API verifica a cotação e o saldo disponível.</li>
+<li>Uma transação no MySQL reserva os dólares, cria a ordem pendente e grava a mensagem na outbox. A aceitação ainda não confirma a compra.</li>
+<li>O publicador do Worker encaminha mensagens pendentes ao RabbitMQ. O consumidor usa o identificador da mensagem para impedir que uma reentrega repita a execução.</li>
+<li>Na execução, o Worker consome a reserva e atualiza a posição. Na rejeição, libera os dólares. Em caso de falha persistente, a fila de execução tem um fluxo de compensação descrito na <a href="GlobalTrade-Auditoria.html">auditoria</a>.</li>
+<li>A API recebe o evento de status e o retransmite pelo SignalR. Em paralelo, o consumidor de auditoria grava o histórico no MongoDB. Por isso, o status final pode aparecer antes da linha do tempo completa.</li>
+</ol>
+</section><section><h2 id="componentes-e-versoes">Componentes e versões</h2>
+<label class="filter" hidden>Filtrar componentes<input type="search" placeholder="Ex.: MySQL, React ou auditoria"></label><table>
+<thead>
+<tr>
+<th>Camada</th>
+<th>Tecnologia de referência</th>
+<th>Responsabilidade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Camada">Interface</td>
+<td data-label="Tecnologia de referência">React 19, TypeScript, Vite, Tailwind CSS, Lucide React</td>
+<td data-label="Responsabilidade">Boleta, saldos, cotações e auditoria</td>
+</tr>
+<tr>
+<td data-label="Camada">Tempo real</td>
+<td data-label="Tecnologia de referência">@microsoft/signalr 10 e ASP.NET Core SignalR</td>
+<td data-label="Responsabilidade">Conexão do painel ao hub da API</td>
+</tr>
+<tr>
+<td data-label="Camada">API</td>
+<td data-label="Tecnologia de referência">.NET 10 e ASP.NET Core</td>
+<td data-label="Responsabilidade">REST, validação, câmbio e aceitação de ordens</td>
+</tr>
+<tr>
+<td data-label="Camada">Worker</td>
+<td data-label="Tecnologia de referência">.NET 10 e BackgroundService</td>
+<td data-label="Responsabilidade">Outbox, execução, cotações e auditoria</td>
+</tr>
+<tr>
+<td data-label="Camada">Persistência relacional</td>
+<td data-label="Tecnologia de referência">MySQL 8.4 e MySql.EntityFrameworkCore 10.0.12</td>
+<td data-label="Responsabilidade">Saldos, posições, recibos e transações</td>
+</tr>
+<tr>
+<td data-label="Camada">Auditoria</td>
+<td data-label="Tecnologia de referência">MongoDB 8.0 e MongoDB.Driver 3.14.1</td>
+<td data-label="Responsabilidade">Eventos de cada ordem</td>
+</tr>
+<tr>
+<td data-label="Camada">Mensageria</td>
+<td data-label="Tecnologia de referência">RabbitMQ 4 e RabbitMQ.Client 7.3.0</td>
+<td data-label="Responsabilidade">Transporte dos eventos e filas de falha</td>
+</tr>
+<tr>
+<td data-label="Camada">Resiliência</td>
+<td data-label="Tecnologia de referência">Microsoft.Extensions.Resilience 10.11.1 e Polly</td>
+<td data-label="Responsabilidade">Timeout, novas tentativas e fallback</td>
+</tr>
+<tr>
+<td data-label="Camada">Entrega</td>
+<td data-label="Tecnologia de referência">Docker Compose, GitHub Actions e GHCR</td>
+<td data-label="Responsabilidade">Testar, empacotar e distribuir imagens</td>
+</tr>
+<tr>
+<td data-label="Camada">Demonstração</td>
+<td data-label="Tecnologia de referência">EC2, Caddy e Nginx</td>
+<td data-label="Responsabilidade">Entrada HTTPS e encaminhamento ao painel e à API</td>
+</tr>
+</tbody>
+</table>
+<p>As versões representam a configuração do repositório. Consulte o <a href="../src/GlobalTrade.Infrastructure/GlobalTrade.Infrastructure.csproj">projeto de infraestrutura</a>, o <a href="../frontend/package.json">manifesto do frontend</a>, as <a href="../frontend/package-lock.json">versões resolvidas pelo npm</a> e o <a href="../compose.yaml">Compose</a> antes de atualizar dependências.</p>
+</section><section><h2 id="cotacoes-e-cambio">Cotações e câmbio</h2>
+<p>O câmbio usa uma taxa simulada própria. A Finnhub fornece preços de ativos quando a integração está habilitada. O backend consulta o recurso de cotação com o símbolo do ativo e envia a credencial no cabeçalho <code>X-Finnhub-Token</code>. Configure as variáveis de ambiente fora do repositório.</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Comportamento</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Parâmetro"><code>MarketData__UseExternalApi</code></td>
+<td data-label="Comportamento">Desabilitado por padrão no Compose</td>
+</tr>
+<tr>
+<td data-label="Parâmetro"><code>MarketData__ApiKey</code></td>
+<td data-label="Comportamento">Credencial do provedor, restrita ao backend</td>
+</tr>
+<tr>
+<td data-label="Parâmetro">Timeout</td>
+<td data-label="Comportamento">2 segundos por chamada externa</td>
+</tr>
+<tr>
+<td data-label="Parâmetro">Cache</td>
+<td data-label="Comportamento">15 segundos por ativo e por processo, inclusive após fallback</td>
+</tr>
+<tr>
+<td data-label="Parâmetro">Publicação</td>
+<td data-label="Comportamento">O Worker publica preços a cada 3 segundos. Uma publicação pode reutilizar o valor em cache.</td>
+</tr>
+<tr>
+<td data-label="Parâmetro">Indicação no painel</td>
+<td data-label="Comportamento">Origem, horário e aviso a partir de 60 segundos de atraso quando o horário está disponível</td>
+</tr>
+</tbody>
+</table>
+<p>Se a chave faltar, a chamada falhar ou os dados forem inválidos, o <a href="../src/GlobalTrade.Infrastructure/ResilientMarketDataProvider.cs">provedor resiliente</a> recorre ao simulador. O painel distingue dados simulados e externos.</p>
+</section><section><h2 id="interfaces-e-diagnostico">Interfaces e diagnóstico</h2>
+<table>
+<thead>
+<tr>
+<th>Interface</th>
+<th>Resultado esperado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Interface"><code>GET /api/account</code></td>
+<td data-label="Resultado esperado">Saldo em BRL e valores em USD disponíveis e reservados</td>
+</tr>
+<tr>
+<td data-label="Interface"><code>POST /api/exchanges</code></td>
+<td data-label="Resultado esperado">Câmbio concluído com atualização atômica</td>
+</tr>
+<tr>
+<td data-label="Interface"><code>POST /api/orders</code></td>
+<td data-label="Resultado esperado">HTTP 202 e localização da ordem aceita</td>
+</tr>
+<tr>
+<td data-label="Interface"><code>GET /api/orders</code> e <code>GET /api/orders/{orderId}</code></td>
+<td data-label="Resultado esperado">Histórico e consulta individual</td>
+</tr>
+<tr>
+<td data-label="Interface"><code>GET /api/orders/{orderId}/audit</code></td>
+<td data-label="Resultado esperado">Eventos em ordem cronológica</td>
+</tr>
+<tr>
+<td data-label="Interface"><code>/hubs/market</code></td>
+<td data-label="Resultado esperado">Eventos MarketQuoteUpdated e OrderStatusChanged</td>
+</tr>
+<tr>
+<td data-label="Interface"><code>/health/live</code> e <code>/health</code></td>
+<td data-label="Resultado esperado">Resposta do processo e estado das dependências</td>
+</tr>
+</tbody>
+</table>
+<p>Os <a href="CONTRACTS.md">contratos</a> detalham cabeçalhos, erros, filas e mensagens. A <a href="../src/GlobalTrade.Api/MarketEventRelay.cs">API de eventos</a> envia as notificações ao painel. O Worker comunica-se com a API pelo RabbitMQ.</p>
+</section><section><h2 id="da-revisao-a-publicacao">Da revisão à publicação</h2>
+<figure><figcaption>Entrega de uma revisão</figcaption><div class="flow"><b>PR e testes</b><i>→</i><b>Merge na main</b><i>→</i><b>CI</b><i>→</i><b>GHCR + Compose</b><i>→</i><b>Deploy manual na EC2</b><i>→</i><b>Validação</b></div></figure>
+<p>O <a href="../.github/workflows/ci.yml">workflow de CI</a> verifica o código candidato. Após o push na main, o trabalho de publicação depende do sucesso dos três grupos de testes. Ele publica as imagens da API, do Worker e do frontend com a identificação do commit e gera o artefato <code>globaltrade-compose-imagens</code>. O arquivo <code>compose.images.yaml</code> fixa o conteúdo de cada imagem pelo digest SHA-256.</p>
+<p><strong>Publicação e implantação são etapas separadas.</strong> A disponibilidade das imagens no GHCR não comprova qual revisão está em execução na EC2. Para confirmar a versão, compare os digests implantados com o artefato da execução escolhida e valide a saúde e o painel. O <a href="../deploy/lightsail/compose.yaml">Compose de implantação</a> mantém o nome histórico da pasta Lightsail.</p>
+</section><section><h2 id="execucao-local-e-testes">Execução local e testes</h2>
+<p>Na raiz do projeto, siga a <a href="../README.md">preparação do ambiente</a> antes de iniciar o Compose. Execute os testes de integração apenas com uma base dedicada, separada dos dados da demonstração.</p>
+<pre><code class="language-powershell">docker compose up --build --wait
+dotnet build
+dotnet test tests/GlobalTrade.UnitTests
+npm --prefix frontend test
+npm --prefix frontend run build
+</code></pre>
+<p>O Compose local publica o painel na porta 5173 e a API na 8080 por padrão. Para saber o que foi testado nesta revisão, consulte a <a href="GlobalTrade-Auditoria.html">auditoria técnica</a>.</p>
+<p><strong>Evolução planejada.</strong> Avaliar Kubernetes com Kind em laboratório local. A implantação atual usa Docker Compose.</p>
+</section></main>
+<footer><a href="GlobalTrade-Inventario-Tecnico.md">Versão Markdown</a><a href="#top">Voltar ao início ↑</a></footer>
 <script>
-  const search = document.querySelector('#busca');
-  const layer = document.querySelector('#camada');
-  const total = document.querySelector('#quantidade');
-  const empty = document.querySelector('#sem-resultados');
-  const rows = Array.from(document.querySelectorAll('#tabela-tecnologias tbody tr'));
-  const normal = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
-  const items = rows.map(row => ({ row, text: normal(row.textContent), group: row.dataset.layer }));
-
-  function filterTechnologies() {
-    const words = normal(search.value.trim()).split(/\s+/);
-    let visible = 0;
-    for (const item of items) {
-      const match = (!layer.value || item.group === layer.value) && words.every(word => item.text.includes(word));
-      item.row.hidden = !match;
-      if (match) visible++;
-    }
-    total.textContent = visible + ' de ' + items.length + ' tecnologias';
-    empty.hidden = visible > 0;
-  }
-
-  document.querySelector('.filters').hidden = false;
-  search.addEventListener('input',filterTechnologies);
-  layer.addEventListener('change',filterTechnologies);
-  filterTechnologies();
-</script>
-</body>
-</html>
+const filter=document.querySelector('.filter');
+if(filter){
+ filter.hidden=false;
+ const rows=document.querySelectorAll('.filter + table tbody tr');
+ filter.querySelector('input').addEventListener('input',e=>{
+ for(const row of rows)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());
+ });
+}
+</script></body></html>

@@ -10,6 +10,17 @@ Base de um sistema de demonstração para negociação de ativos internacionais 
 
 *Captura do painel com dados de demonstração.*
 
+## Documentação técnica
+
+| Documento | O que consultar |
+| --- | --- |
+| [Inventário técnico](docs/GlobalTrade-Inventario-Tecnico.md) | Arquitetura, tecnologias, fluxo de compra e publicação das imagens |
+| [Auditoria técnica](docs/GlobalTrade-Auditoria.md) | Riscos identificados, correções implementadas e validações pendentes |
+| [Contratos](docs/CONTRACTS.md) | Rotas REST, eventos SignalR e mensagens do RabbitMQ |
+| [Decisões de arquitetura](docs/DECISIONS.md) | Histórico das escolhas técnicas e seus motivos |
+
+Para leitura offline, abra os arquivos HTML de mesmo nome na pasta `docs` após clonar o repositório.
+
 ## Subir a aplicação completa no Windows
 
 Com o Docker Desktop em execução e usando contêineres Linux, abra o PowerShell na raiz do projeto:
