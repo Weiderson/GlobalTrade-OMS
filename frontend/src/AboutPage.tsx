@@ -39,6 +39,15 @@ export function AboutPage() {
         </p>
       </section>
 
+      <section aria-labelledby="demo-guide-title" className="rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
+        <h2 id="demo-guide-title" className="text-xl font-semibold">O que testar na demonstração</h2>
+        <ul className="mt-4 list-disc space-y-3 pl-5 leading-relaxed text-slate-300 marker:text-emerald-300">
+          <li>Converta reais em dólares e confira os saldos atualizados no painel.</li>
+          <li>Envie uma ordem de compra fracionada e acompanhe a reserva em dólares e o status da execução.</li>
+          <li>Abra a auditoria da ordem para ver os horários e as etapas registradas durante o processamento.</li>
+        </ul>
+      </section>
+
       <section aria-labelledby="author-title" className="rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
         <h2 id="author-title" className="text-xl font-semibold">Sobre o autor</h2>
         <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-start">
