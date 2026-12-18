@@ -19,7 +19,6 @@ Base de um sistema de demonstração para negociação de ativos internacionais 
 | [Contratos](docs/CONTRACTS.md) | Rotas REST, eventos SignalR e mensagens do RabbitMQ |
 | [Decisões de arquitetura](docs/DECISIONS.md) | Histórico das escolhas técnicas e seus motivos |
 
-Para leitura offline, abra os arquivos HTML de mesmo nome na pasta `docs` após clonar o repositório.
 
 ## Subir a aplicação completa no Windows
 
