@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlobalTrade OMS · Incidente de disponibilidade · 18/12/2026</title>
+<style>
+:root{color-scheme:light;--bg:#ffffff;--panel:#f2f5f8;--fg:#192536;--muted:#46576b;--line:#c9d3de;--accent:#145a7a;--green:#22704b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.65 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:2.5rem clamp(1rem,4vw,3rem)}h1,h2,h3{line-height:1.2}h1{font-size:clamp(2rem,5vw,3.4rem);margin:.35rem 0 1rem}h2{margin-top:2.7rem;border-bottom:1px solid var(--line);padding-bottom:.5rem}h3{margin:1.7rem 0 .5rem}a{color:var(--accent)}a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.kicker{color:var(--accent);font-weight:700;letter-spacing:.06em}.sub{color:var(--muted)}.result{border-left:.3rem solid var(--green);padding:.75rem 1rem;background:var(--panel)}nav ul{display:flex;gap:.5rem 1.25rem;flex-wrap:wrap;padding:0;list-style:none}pre, .table{overflow:auto}pre{padding:.8rem 1rem;background:var(--panel);border:1px solid var(--line);border-radius:.45rem;line-height:1.5}code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}pre code{overflow-wrap:normal}table{width:100%;border-collapse:collapse}thead th{background:var(--panel)}caption{text-align:left;color:var(--muted);margin-bottom:.5rem}th,td{border-bottom:1px solid var(--line);padding:.65rem;text-align:left;vertical-align:top}.time{white-space:nowrap}footer{margin-top:3rem;color:var(--muted);border-top:1px solid var(--line);padding-top:1rem}
+@media print{:root{color-scheme:light;--bg:#fff;--panel:#f4f6f9;--fg:#142030;--muted:#344254;--line:#ccd4de;--accent:#175675;--green:#22714b}main{padding:0}nav{display:none}h2,h3{break-after:avoid}tr,pre{break-inside:avoid}pre{white-space:pre-wrap}pre code{overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">RELATO PÚBLICO · 18/12/2026</p>
+<h1>Interrupção parcial no GlobalTrade OMS</h1>
+<p class="sub">Ambiente de demonstração · Relato técnico do incidente</p>
+<p class="result"><strong>Serviço recuperado.</strong> Uma falta de memória na instância encerrou o banco relacional. A API e o worker perderam acesso ao banco. A recuperação não exigiu um novo deploy.</p>
+</header>
+<nav aria-label="Sumário"><ul>
+<li><a href="#impacto">Impacto</a></li>
+<li><a href="#causa">Causa e evidências</a></li>
+<li><a href="#recuperacao">Recuperação</a></li>
+<li><a href="#aprendizados">Aprendizados</a></li>
+</ul></nav>
+
+<section id="impacto">
+<h2>1. Impacto</h2>
+<p>O frontend continuou ativo, mas o painel não apresentava o comportamento esperado. O MySQL estava parado; a API e o worker não passavam nas verificações de saúde. A abertura da interface, por si só, não significava que a aplicação estava operacional.</p>
+<p>A tela voltou ao comportamento esperado após a recuperação do banco. Não foram medidos o início exato do impacto para quem acessava o demo, o número de acessos afetados nem a duração total da indisponibilidade.</p>
+</section>
+
+<section id="causa">
+<h2>2. Causa e evidências</h2>
+<ul>
+<li>O Docker registrou <code>OOMKilled=true</code> e código de saída <code>137</code> no MySQL. O código de saída, isoladamente, não é suficiente para identificar a causa.</li>
+<li>Os registros do kernel confirmaram falta de memória na instância, e não apenas um limite de memória do contêiner. O MySQL foi o processo encerrado. Os registros não mostram qual carga provocou o pico.</li>
+<li>Os contêineres da aplicação ainda correspondiam ao deploy anterior. Não encontramos evidência de uma nova publicação associada ao incidente.</li>
+</ul>
+</section>
+
+<section id="recuperacao">
+<h2>3. Recuperação</h2>
+<ol>
+<li><strong>Primeira tentativa:</strong> iniciamos somente o MySQL. Ele concluiu a recuperação interna e aceitou conexões brevemente, mas a pressão de memória voltou a interrompê-lo.</li>
+<li><strong>Correção:</strong> ativamos swap, uma reserva no disco para quando a RAM estiver sob pressão, e iniciamos novamente o contêiner existente do banco.</li>
+<li><strong>Validação:</strong> MySQL, API, worker e frontend ficaram saudáveis. A API e o worker se recuperaram sem reiniciar, e o painel foi conferido no navegador.</li>
+</ol>
+<p>Não houve troca das imagens, recriação do volume do banco nem reinicialização da instância. O swap foi configurado para ativação automática no boot. Essa ativação ainda será confirmada no próximo reinício planejado.</p>
+</section>
+
+<section id="aprendizados">
+<h2>4. Aprendizados e próximos passos</h2>
+<ul>
+<li><strong>Prontidão não é estabilidade.</strong> Na primeira tentativa, o banco ficou pronto e caiu logo depois. Valide a saúde das dependências e a tela real após a recuperação.</li>
+<li><strong>Swap ajuda com picos, mas não substitui RAM.</strong> Acompanhar memória disponível, atividade de paginação e consumo por serviço ajuda a decidir se vale ajustar recursos ou redimensionar a instância.</li>
+</ul>
+</section>
+<footer>GlobalTrade OMS · Registro público do incidente de 18/12/2026.</footer>
+</main>
+</body>
+</html>
