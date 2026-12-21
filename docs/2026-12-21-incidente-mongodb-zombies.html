@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlobalTrade OMS - Incidente MongoDB</title>
+<style>
+:root{color-scheme:light;--bg:#ffffff;--panel:#f2f5f8;--fg:#192536;--muted:#46576b;--line:#c9d3de;--accent:#145a7a;--green:#22704b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.65 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:2.5rem clamp(1rem,4vw,3rem)}h1,h2,h3{line-height:1.2}h1{font-size:clamp(2rem,5vw,3.4rem);margin:.35rem 0 1rem}h2{margin-top:2.7rem;border-bottom:1px solid var(--line);padding-bottom:.5rem}h3{margin:1.7rem 0 .5rem}a{color:var(--accent)}a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.kicker{color:var(--accent);font-weight:700;letter-spacing:.06em}.sub{color:var(--muted)}.result{border-left:.3rem solid var(--green);padding:.75rem 1rem;background:var(--panel)}nav ul{display:flex;gap:.5rem 1.25rem;flex-wrap:wrap;padding:0;list-style:none}pre, .table{overflow:auto}pre{padding:.8rem 1rem;background:var(--panel);border:1px solid var(--line);border-radius:.45rem;line-height:1.5}code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}pre code{overflow-wrap:normal}table{width:100%;border-collapse:collapse}thead th{background:var(--panel)}caption{text-align:left;color:var(--muted);margin-bottom:.5rem}th,td{border-bottom:1px solid var(--line);padding:.65rem;text-align:left;vertical-align:top}.time{white-space:nowrap}footer{margin-top:3rem;color:var(--muted);border-top:1px solid var(--line);padding-top:1rem}
+@media print{:root{color-scheme:light;--bg:#fff;--panel:#f4f6f9;--fg:#142030;--muted:#344254;--line:#ccd4de;--accent:#175675;--green:#22714b}main{padding:0}nav{display:none}h2,h3{break-after:avoid}tr,pre{break-inside:avoid}pre{white-space:pre-wrap}pre code{overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<p class="kicker">RELATO TÉCNICO · 21/12/2026</p>
+<h1>Esgotamento de PIDs no MongoDB</h1>
+<p class="sub">GlobalTrade OMS · AWS EC2 · Docker · MongoDB 8.0</p>
+<p class="result">
+<strong>Serviço recuperado.</strong>
+Correção preventiva validada inicialmente em ambiente local.
+Implantação definitiva pendente.
+</p>
+</header>
+
+<nav>
+<ul>
+<li><a href="#diagnostico">Diagnóstico</a></li>
+<li><a href="#causa">Investigação</a></li>
+<li><a href="#recuperacao">Recuperação</a></li>
+<li><a href="#correcao">Correção preventiva</a></li>
+<li><a href="#testes">Testes locais</a></li>
+<li><a href="#monitoramento">Monitoramento</a></li>
+</ul>
+</nav>
+
+<section id="diagnostico">
+<h2>1. Diagnóstico</h2>
+
+<p>Durante uma avaliação de capacidade da instância EC2,
+foi identificado um consumo anormal de identificadores
+de processos no container MongoDB.</p>
+
+<table>
+<tr><th>Indicador</th><th>Antes</th><th>Depois</th></tr>
+<tr><td>PIDs</td><td>1740</td><td>54</td></tr>
+<tr><td>Processos zumbis</td><td>1681</td><td>0</td></tr>
+<tr><td>Falhas consecutivas</td><td>20737</td><td>0</td></tr>
+<tr><td>Estado</td><td>Unhealthy</td><td>Healthy</td></tr>
+</table>
+
+<h3>Comandos de diagnóstico</h3>
+
+<pre><code>sudo docker stats --no-stream
+
+ps -eo stat | grep -c '^Z'
+
+sudo docker top globaltrade-oms-mongodb-1 -eo pid,ppid,nlwp,stat,comm
+
+ps -eo ppid,stat | awk '$2 ~ /^Z/ {print $1}' | sort | uniq -c | sort -nr</code></pre>
+</section>
+
+<section id="causa">
+<h2>2. Investigação da causa</h2>
+
+<p>O processo mongod era o processo pai dos 1.681 processos
+zumbis encontrados. A amostra examinada identificou processos
+mongosh encerrados.</p>
+
+<table>
+<tr><th>Parâmetro Linux</th><th>Valor</th></tr>
+<tr><td>pids.current</td><td>1740</td></tr>
+<tr><td>pids.max</td><td>1741</td></tr>
+<tr><td>pids.events max</td><td>21649</td></tr>
+</table>
+
+<p>O limite efetivo impedia a criação de novas tarefas,
+comprometendo a execução do healthcheck.</p>
+
+<pre><code>unable to spawn stage-1:
+Resource temporarily unavailable</code></pre>
+
+<p>A hipótese principal envolve o encerramento de processos
+associados ao healthcheck e o tratamento inadequado de
+processos órfãos. A origem exata permanece em investigação.</p>
+</section>
+
+<section id="recuperacao">
+<h2>3. Recuperação emergencial</h2>
+
+<p>Após confirmar a existência do volume persistente
+mongo-data em /data/db, foi realizado o reinício controlado
+exclusivamente do MongoDB.</p>
+
+<pre><code>sudo docker restart --signal SIGTERM --timeout -1 globaltrade-oms-mongodb-1</code></pre>
+
+<p>O procedimento provocou uma interrupção temporária do
+MongoDB e eliminou os processos zumbis observados.
+Os demais containers permaneceram em execução.</p>
+</section>
+
+<section id="correcao">
+<h2>4. Correção preventiva no Docker Compose</h2>
+
+<table>
+<tr><th>Configuração</th><th>Anterior</th><th>Nova</th></tr>
+<tr><td>Init</td><td>Ausente</td><td>true</td></tr>
+<tr><td>Execução</td><td>mongosh</td><td>exec mongosh</td></tr>
+<tr><td>Intervalo</td><td>5s</td><td>30s</td></tr>
+<tr><td>Timeout</td><td>5s</td><td>10s</td></tr>
+<tr><td>Tentativas</td><td>20</td><td>3</td></tr>
+<tr><td>Start period</td><td>Ausente</td><td>60s</td></tr>
+</table>
+
+<p>O docker-init auxilia no recolhimento de processos
+órfãos adotados. O uso de exec substitui o shell
+intermediário pelo processo mongosh.</p>
+
+<p>A opção --norc dispensa o carregamento dos scripts
+de inicialização do cliente MongoDB.</p>
+</section>
+
+<section id="testes">
+<h2>5. Testes em ambiente Docker isolado</h2>
+
+<p>Foi criado um projeto Docker Compose independente,
+com rede e volume próprios, preservando o ambiente original.</p>
+
+<pre><code>docker compose config --quiet
+
+docker compose -p globaltrade-teste-mongo up -d --no-deps mongodb
+
+docker stats --no-stream globaltrade-teste-mongo-mongodb-1
+
+docker top globaltrade-teste-mongo-mongodb-1 -eo pid,ppid,nlwp,stat,comm</code></pre>
+
+<table>
+<tr><th>Indicador</th><th>Resultado</th></tr>
+<tr><td>Docker Init</td><td>Ativo</td></tr>
+<tr><td>PIDs finais</td><td>49</td></tr>
+<tr><td>CPU na última amostra</td><td>0,43%</td></tr>
+<tr><td>Memória na última amostra</td><td>266,8 MiB</td></tr>
+<tr><td>Healthchecks bem-sucedidos observados</td><td>5</td></tr>
+<tr><td>Estado</td><td>Healthy</td></tr>
+</table>
+
+<p>Os testes iniciais confirmaram o funcionamento da nova
+configuração. A janela de observação foi de aproximadamente
+dois minutos, insuficiente para comprovar a ausência de
+reincidência em longo prazo.</p>
+</section>
+
+<section id="monitoramento">
+<h2>6. Próximas etapas</h2>
+
+<ul>
+<li>Revisar o código e executar a integração contínua.</li>
+<li>Confirmar backup e persistência dos dados.</li>
+<li>Implantar a alteração na EC2.</li>
+<li>Validar operações de leitura e escrita.</li>
+<li>Monitorar PIDs, processos zumbis e healthchecks.</li>
+<li>Realizar acompanhamento inicial por 24 a 48 horas.</li>
+<li>Estender a observação para além de cinco dias.</li>
+</ul>
+</section>
+
+<footer>
+GlobalTrade OMS · 21/12/2026 ·
+<a href="2026-12-18-disponibilidade-globaltrade.html">
+Incidente anterior de memória
+</a>
+</footer>
+
+</main>
+</body>
+</html>
