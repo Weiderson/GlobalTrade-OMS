@@ -27,6 +27,7 @@ services:
 
   mongodb:
     image: mongo:8.0
+    init: true
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?copie o .env.example para .env}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?copie o .env.example para .env}
@@ -35,10 +36,18 @@ services:
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)'"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+      test:
+        - CMD-SHELL
+        - >-
+          exec mongosh --quiet --norc
+          --username "$${MONGO_INITDB_ROOT_USERNAME}"
+          --password "$${MONGO_INITDB_ROOT_PASSWORD}"
+          --authenticationDatabase admin
+          --eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)'
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
   rabbitmq:
     image: rabbitmq:4-management
